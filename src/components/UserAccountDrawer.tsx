@@ -10,6 +10,7 @@ interface UserAccountDrawerProps {
   currency: CurrencyCode;
   onExploreEvents: () => void;
   savedEvents?: DomainEvent[];
+  savedStatus?: 'idle' | 'loading' | 'ready' | 'error';
   onRemoveFavorite?: (eventId: string) => void;
   onSelectEvent?: (event: DomainEvent) => void;
   initialTab?: 'bookings' | 'saved';
@@ -22,6 +23,7 @@ export default function UserAccountDrawer({
   currency,
   onExploreEvents,
   savedEvents = [],
+  savedStatus = 'idle',
   onRemoveFavorite,
   onSelectEvent,
   initialTab = 'bookings',
@@ -225,7 +227,11 @@ export default function UserAccountDrawer({
             )
           ) : (
             /* SAVED FAVORITES TAB */
-            savedEvents.length === 0 ? (
+            savedStatus === 'loading' ? (
+              <p role="status">Loading saved events…</p>
+            ) : savedStatus === 'error' ? (
+              <p role="alert">Saved events are unavailable.</p>
+            ) : savedEvents.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--color-text-secondary)' }}>
                 <Heart size={40} style={{ margin: '0 auto 16px auto', opacity: 0.4 }} />
                 <h4 style={{ margin: '0 0 8px 0', fontSize: '1.1rem', color: 'var(--color-text)' }}>

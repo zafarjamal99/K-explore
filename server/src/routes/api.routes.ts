@@ -4,12 +4,18 @@ import { createTourDate, getArtistProfile, getTourDates } from '../controllers/a
 import { listInquiries, submitBookingInquiry, submitContactForm, updateInquiry } from '../controllers/forms.controller';
 import { getLiveStreamStatus, getMediaGallery } from '../controllers/media.controller';
 import { getProfile, login, logout, register, updateProfile } from '../controllers/auth.controller';
+import { getEvent, getFilters, listEvents } from '../controllers/catalogue.controller';
+import {
+  changeEventStatus, createEvent, createEventTier, createOrganizer, createVenue, listOrganizerEvents,
+  listOrganizers, listVenues, updateEvent,
+} from '../controllers/organizer.controller';
 import { requireRole, requireSession } from '../middleware/auth';
 import { route } from '../middleware/http';
 
 const router = Router();
 
 const admins = requireRole('ADMIN', 'SUPER_ADMIN');
+const managers = requireRole('ORGANIZER', 'ADMIN', 'SUPER_ADMIN');
 const authLimiter = rateLimit({
   windowMs: 15 * 60_000,
   limit: 10,
@@ -27,6 +33,21 @@ router.post('/auth/login', authLimiter, route(login));
 router.post('/auth/logout', route(logout));
 router.get('/auth/me', requireSession, getProfile);
 router.patch('/auth/me', requireSession, route(updateProfile));
+
+router.get('/events', route(listEvents));
+router.get('/events/filters', route(getFilters));
+router.get('/events/:slug', route(getEvent));
+
+router.post('/admin/organizers', requireSession, admins, route(createOrganizer));
+router.use('/organizer', requireSession, managers);
+router.get('/organizer/organizations', route(listOrganizers));
+router.get('/organizer/venues', route(listVenues));
+router.post('/organizer/venues', route(createVenue));
+router.get('/organizer/events', route(listOrganizerEvents));
+router.post('/organizer/events', route(createEvent));
+router.patch('/organizer/events/:id', route(updateEvent));
+router.patch('/organizer/events/:id/status', route(changeEventStatus));
+router.post('/organizer/events/:id/tiers', route(createEventTier));
 
 router.get('/artists/:slug', route(getArtistProfile));
 router.get('/tours', route(getTourDates));

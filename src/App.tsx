@@ -14,24 +14,26 @@ import BookingForm from './components/BookingForm';
 import ContactForm from './components/ContactForm';
 import Footer from './components/Footer';
 import TicketRsvpModal from './components/TicketRsvpModal';
-import AdminDashboard from './components/AdminDashboard';
+import AccountDialog from './components/AccountDialog';
+import type { AccountProfile } from './components/AccountDialog';
+import OrganizerConsole from './components/OrganizerConsole';
 import Toast from './components/Toast';
 import ScrollProgressBar from './components/ScrollProgressBar';
 
 import { ARTIST_PROFILE } from './data/artistData';
-import { MULTI_DOMAIN_EVENTS } from './data/multiDomainData';
-import { TourDate, BookingInquiry, EventDomain, CurrencyCode, OrderBooking, DomainEvent } from './types';
+import { TourDate, EventDomain, CurrencyCode, OrderBooking } from './types';
+import type { CatalogFilters, CatalogPage } from '../shared/catalogue';
+import { useApiData } from './hooks/useApiData';
+import { toDomainEvent } from './services/catalogue';
 import { useTheme } from './hooks/useTheme';
 import { useScrollReveal } from './hooks/useScrollReveal';
 import { useDebounce } from './hooks/useDebounce';
 import { useFavorites } from './hooks/useFavorites';
 import {
   getCustomTourDates,
-  getStoredInquiries,
   getStoredBookings,
   getStoredCurrency,
   saveStoredCurrency,
-  getCustomDomainEvents,
 } from './utils/storageUtils';
 
 export default function App() {
@@ -46,16 +48,22 @@ export default function App() {
   const debouncedSearchQuery = useDebounce(searchQuery, 250);
   const [isMyBookingsOpen, setIsMyBookingsOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<'bookings' | 'saved'>('bookings');
-  const [bookings, setBookings] = useState<OrderBooking[]>(() => getStoredBookings());
+  const [bookings] = useState<OrderBooking[]>(() => getStoredBookings());
 
   // Dialog & Modal states
   const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [accountOverride, setAccount] = useState<AccountProfile | null>();
+  const session = useApiData<AccountProfile>('/auth/me');
+  const account = accountOverride === undefined ? session.data ?? null : accountOverride;
   const [ticketRsvpTour, setTicketRsvpTour] = useState<TourDate | null>(null);
 
   // Inquiries and custom tours count for badges
-  const [customTours, setCustomTours] = useState<TourDate[]>(() => getCustomTourDates());
-  const [inquiriesCount, setInquiriesCount] = useState<number>(() => getStoredInquiries().length);
-  const [customEvents, setCustomEvents] = useState<DomainEvent[]>(() => getCustomDomainEvents());
+  const [customTours] = useState<TourDate[]>(() => getCustomTourDates());
+  const filters = useApiData<CatalogFilters>(`/events/filters?domain=${activeDomain}`);
+  const saved = useApiData<CatalogPage>(favorites.length && isMyBookingsOpen
+    ? '/events?' + new URLSearchParams({ ids: favorites.slice(0, 50).join(','), limit: '50' })
+    : null);
 
   // Global Toast notification system
   const [toast, setToast] = useState<{
@@ -74,22 +82,17 @@ export default function App() {
     showToast(`Currency switched to ${newCurrency}.`, 'info');
   };
 
-  const handleBookingComplete = () => {
-    setBookings(getStoredBookings());
+  const openOrganizerConsole = () => {
+    if (!account) {
+      setIsAccountOpen(true);
+      return;
+    }
+    if (account.role === 'ORGANIZER' || account.role === 'ADMIN' || account.role === 'SUPER_ADMIN') {
+      setIsAdminOpen(true);
+    } else {
+      showToast('Organizer access requires an authorized account.', 'info');
+    }
   };
-
-  const handleInquiryCreated = (_inq: BookingInquiry) => {
-    setInquiriesCount(getStoredInquiries().length);
-  };
-
-  const handleTourDatesUpdated = () => {
-    setCustomTours(getCustomTourDates());
-  };
-
-  // Combine static multi-domain events with custom events
-  const allDomainEvents = useMemo(() => {
-    return [...customEvents, ...MULTI_DOMAIN_EVENTS];
-  }, [customEvents]);
 
   // Combine static artist tour dates with user-created custom dates from CMS
   const allTourDates = useMemo(() => {
@@ -163,8 +166,7 @@ export default function App() {
       <Navbar
         theme={theme}
         toggleTheme={toggleTheme}
-        onOpenAdmin={() => setIsAdminOpen(true)}
-        pendingInquiriesCount={inquiriesCount}
+        onOpenAdmin={openOrganizerConsole}
       />
 
       {/* Main Content Layout */}
@@ -187,11 +189,14 @@ export default function App() {
             setActiveDomain(d);
           }}
           selectedCity={selectedCity}
+          cities={filters.data?.cities ?? []}
           onSelectCity={(c) => setSelectedCity(c)}
           currency={currency}
           onSelectCurrency={handleCurrencyChange}
           searchQuery={searchQuery}
           onSearchChange={(q) => setSearchQuery(q)}
+          onOpenAccount={() => setIsAccountOpen(true)}
+          signedIn={Boolean(account)}
           onOpenMyBookings={() => {
             setDrawerTab('bookings');
             setIsMyBookingsOpen(true);
@@ -206,13 +211,13 @@ export default function App() {
 
         {/* 4. Multi-Domain Event Directory Grid */}
         <MultiDomainDirectory
-          events={allDomainEvents}
+          key={activeDomain}
+          categories={filters.data?.categories ?? []}
           activeDomain={activeDomain}
           selectedCity={selectedCity}
           currency={currency}
           searchQuery={debouncedSearchQuery}
           showToast={showToast}
-          onBookingComplete={handleBookingComplete}
           favorites={favorites}
           onToggleBookmark={(ev) => {
             const isNowSaved = toggleFavorite(ev.id);
@@ -247,7 +252,6 @@ export default function App() {
         <BookingForm
           artistName={ARTIST_PROFILE.name}
           showToast={showToast}
-          onInquiryCreated={handleInquiryCreated}
         />
 
         {/* General, Press & Licensing Contact */}
@@ -257,7 +261,7 @@ export default function App() {
       {/* Global Luxury Footer */}
       <Footer
         artist={ARTIST_PROFILE}
-        onOpenAdmin={() => setIsAdminOpen(true)}
+        onOpenAdmin={openOrganizerConsole}
       />
 
       {/* Ticket RSVP Pass Modal */}
@@ -271,22 +275,18 @@ export default function App() {
       )}
 
       {/* Tour Manager CMS Dashboard */}
-      {isAdminOpen && (
-        <AdminDashboard
-          onClose={() => setIsAdminOpen(false)}
-          showToast={showToast}
-          onTourDatesUpdated={handleTourDatesUpdated}
-        />
-      )}
+      {isAdminOpen && account && <OrganizerConsole account={account} onClose={() => setIsAdminOpen(false)} />}
+      {isAccountOpen && <AccountDialog account={account} onAccountChange={setAccount} onClose={() => setIsAccountOpen(false)} />}
 
       {/* My Tickets & Saved Favorites Drawer */}
-      <UserAccountDrawer
+      {isMyBookingsOpen && <UserAccountDrawer
         isOpen={isMyBookingsOpen}
         onClose={() => setIsMyBookingsOpen(false)}
         bookings={bookings}
         currency={currency}
         onExploreEvents={() => scrollToSection('multi-domain-directory')}
-        savedEvents={allDomainEvents.filter((e) => favorites.includes(e.id))}
+        savedEvents={saved.data?.items.map(toDomainEvent) ?? []}
+        savedStatus={saved.status}
         onRemoveFavorite={(id) => {
           toggleFavorite(id);
           showToast('Removed from favorites.', 'info');
@@ -296,7 +296,7 @@ export default function App() {
           scrollToSection('multi-domain-directory');
         }}
         initialTab={drawerTab}
-      />
+      />}
 
       {/* Toast Feedbacks */}
       {toast && (

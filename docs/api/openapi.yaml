@@ -1,9 +1,171 @@
 openapi: 3.1.0
 info:
   title: K-Explore API
-  version: 0.3.0
+  version: 0.4.0
   description: PostgreSQL-backed artist discovery, forms and account sessions. State-changing API requests require X-CSRF-Protection with value 1. Browsers must use a configured frontend origin.
 paths:
+  /api/events:
+    get:
+      operationId: listEvents
+      parameters:
+        - in: query
+          name: domain
+          schema: { enum: [concerts, sports, theater, conferences] }
+        - in: query
+          name: city
+          schema: { type: string }
+        - in: query
+          name: category
+          schema: { type: string }
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 200 }
+        - in: query
+          name: sort
+          schema: { enum: [popular, date, price-asc, price-desc], default: popular }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, maximum: 10000, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50, default: 12 }
+        - in: query
+          name: ids
+          description: Comma-separated public event IDs, up to 50
+          schema: { type: string }
+      responses:
+        '200':
+          description: Published future events, available tiers and pagination
+        '400':
+          description: Invalid query
+  /api/events/filters:
+    get:
+      operationId: getEventFilters
+      parameters:
+        - in: query
+          name: domain
+          schema: { enum: [concerts, sports, theater, conferences] }
+      responses:
+        '200':
+          description: Cities and subcategories available in the public catalogue
+  /api/events/{slug}:
+    parameters:
+      - in: path
+        name: slug
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getEvent
+      responses:
+        '200':
+          description: Published event with ticket tiers and schedule
+        '404':
+          description: Published event unavailable
+  /api/admin/organizers:
+    post:
+      operationId: createOrganizer
+      security:
+        - sessionCookie: []
+      responses:
+        '201':
+          description: Created organization with the specified existing account as manager
+        '400':
+          description: Invalid organizer or manager account
+        '403':
+          description: Administrator role required
+  /api/organizer/organizations:
+    get:
+      operationId: listOrganizerOrganizations
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Organizations visible to the current organizer or administrator
+  /api/organizer/venues:
+    get:
+      operationId: listVenues
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Venue directory
+    post:
+      operationId: createVenue
+      security:
+        - sessionCookie: []
+      responses:
+        '201':
+          description: Created venue
+        '409':
+          description: Venue slug already in use
+  /api/organizer/events:
+    get:
+      operationId: listOrganizerEvents
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Ownership-scoped event page
+    post:
+      operationId: createEvent
+      security:
+        - sessionCookie: []
+      responses:
+        '201':
+          description: Created draft event
+        '404':
+          description: Organizer absent or outside caller's scope
+  /api/organizer/events/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    patch:
+      operationId: updateEvent
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Updated event
+        '404':
+          description: Event absent or outside caller's scope
+        '409':
+          description: Update conflicts with state or existing orders
+  /api/organizer/events/{id}/status:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    patch:
+      operationId: updateEventStatus
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Updated event state or publication schedule
+        '404':
+          description: Event absent or outside caller's scope
+        '409':
+          description: Invalid transition, schedule or inventory state
+  /api/organizer/events/{id}/tiers:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string }
+    post:
+      operationId: createEventTier
+      security:
+        - sessionCookie: []
+      responses:
+        '201':
+          description: General admission tier added to a draft event
+        '404':
+          description: Event absent or outside caller's scope
+        '409':
+          description: Event is outside draft state or the tier name already exists
   /api/auth/register:
     post:
       operationId: registerAccount

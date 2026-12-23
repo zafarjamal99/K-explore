@@ -1,7 +1,8 @@
 import React from 'react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import App from '../../src/App';
+import { installApiMock } from '../apiMock';
 
 // Mock canvas-confetti
 vi.mock('canvas-confetti', () => ({
@@ -11,7 +12,9 @@ vi.mock('canvas-confetti', () => ({
 describe('Artist & Tour Platform Integration Suite', () => {
   beforeEach(() => {
     localStorage.clear();
+    installApiMock();
   });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('renders the luxury artist branding, hero, and main sections', () => {
     render(<App />);
@@ -130,11 +133,14 @@ describe('Artist & Tour Platform Integration Suite', () => {
     fireEvent.change(cityInput, { target: { value: 'Hamburg, Germany' } });
     fireEvent.change(detailsInput, { target: { value: 'Orchestral stage setup with 9-foot Steinway D grand piano and quad spatial audio system.' } });
 
+    const form = promoterInput.closest('form')!;
+    fireEvent.change(form.querySelector('[name="eventDate"]')!, { target: { value: '2030-01-01' } });
+    fireEvent.click(within(form).getByRole('checkbox'));
     const submitBtn = screen.getByRole('button', { name: /Submit Tour Booking Offer/i });
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
-      expect(screen.getByText(/Inquiry Dispatched to Booking Agency/i)).toBeInTheDocument();
+      expect(screen.getByText(/Booking Inquiry Received/i)).toBeInTheDocument();
       expect(screen.getByText(/Reference ID:/i)).toBeInTheDocument();
     });
   });
@@ -160,7 +166,7 @@ describe('Artist & Tour Platform Integration Suite', () => {
     });
   });
 
-  it('opens Tour Manager CMS Dashboard', async () => {
+  it('requires sign-in before opening the organizer console', async () => {
     render(<App />);
 
     // Click Admin Portal in Navbar
@@ -169,8 +175,8 @@ describe('Artist & Tour Platform Integration Suite', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(screen.getByText(/Tour Manager Dashboard/i)).toBeInTheDocument();
-      expect(screen.getByText(/Pipeline Budget/i)).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Sign in' })).toBeInTheDocument();
+      expect(screen.queryByText(/Pipeline Budget/i)).not.toBeInTheDocument();
     });
   });
 

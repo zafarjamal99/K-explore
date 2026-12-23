@@ -1,7 +1,8 @@
 import React from 'react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import App from '../../src/App';
+import { installApiMock } from '../apiMock';
 
 // Mock canvas-confetti
 vi.mock('canvas-confetti', () => ({
@@ -11,7 +12,9 @@ vi.mock('canvas-confetti', () => ({
 describe('K Explore Multi-Domain Platform Integration Suite', () => {
   beforeEach(() => {
     localStorage.clear();
+    installApiMock();
   });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('renders the domain ribbon with Concerts, Sports, Theater, and Conferences', () => {
     render(<App />);
@@ -68,53 +71,20 @@ describe('K Explore Multi-Domain Platform Integration Suite', () => {
     });
   });
 
-  it('completes the interactive visual seat selection and multi-step checkout flow', async () => {
+  it('loads event details and shows checkout is unavailable', async () => {
     render(<App />);
-
-    // Switch to Conferences
     fireEvent.click(screen.getByRole('button', { name: /Conferences & Summits/i }));
+    const card = (await screen.findByText(/Global AI & Autonomous Agents World Summit 2026/i)).closest('article');
+    fireEvent.click(within(card!).getByRole('button', { name: /Event details/i }));
+    const details = await screen.findByRole('dialog');
+    expect(within(details).getByText(/Online booking is unavailable/i)).toBeInTheDocument();
+  });
 
-    await waitFor(() => {
-      expect(screen.getByText(/Global AI & Autonomous Agents World Summit 2026/i)).toBeInTheDocument();
-    });
-
-    // Click "Book Tickets" on the event card
-    const bookButtons = screen.getAllByRole('button', { name: /Book Tickets/i });
-    expect(bookButtons.length).toBeGreaterThan(0);
-    fireEvent.click(bookButtons[0]);
-
-    // Visual Seat Selector Modal opens
-    await waitFor(() => {
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-      expect(screen.getByText(/K EXPLORE VISUAL SEAT SELECTION/i)).toBeInTheDocument();
-    });
-
-    // Click Proceed to Attendee Details
-    const proceedBtn = screen.getByRole('button', { name: /Proceed to Attendee Details/i });
-    fireEvent.click(proceedBtn);
-
-    // Multi-Step Checkout Modal opens
-    await waitFor(() => {
-      expect(screen.getByText(/K EXPLORE SECURE CHECKOUT/i)).toBeInTheDocument();
-    });
-
-    // Step 1: Attendee Info
-    const nextBtn = screen.getByRole('button', { name: /Proceed to Payment/i });
-    fireEvent.click(nextBtn);
-
-    // Step 2: Payment Gateway Selection
-    await waitFor(() => {
-      expect(screen.getByText(/Choose Payment Gateway/i)).toBeInTheDocument();
-    });
-
-    const payBtn = screen.getByRole('button', { name: /Pay .* & Confirm/i });
-    fireEvent.click(payBtn);
-
-    // Step 3: Verified Digital Booking Pass
-    await waitFor(() => {
-      expect(screen.getByText(/K EXPLORE VERIFIED DIGITAL ENTRY/i)).toBeInTheDocument();
-      expect(screen.getByText(/SCAN AT GATE TURNSTILE/i)).toBeInTheDocument();
-    });
+  it('shows a failure state when the event API returns frontend HTML', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<!DOCTYPE html>', { headers: { 'content-type': 'text/html' } })));
+    render(<App />);
+    expect(await screen.findByText(/Events are unavailable right now/i)).toBeInTheDocument();
+    expect(screen.queryByText(/National Super League Derby/i)).not.toBeInTheDocument();
   });
 
   it('opens My Tickets drawer and displays saved bookings', async () => {
@@ -134,7 +104,7 @@ describe('K Explore Multi-Domain Platform Integration Suite', () => {
     render(<App />);
 
     // Click bookmark heart button on the first card
-    const bookmarkButtons = screen.getAllByRole('button', { name: /Save .* to favorites/i });
+    const bookmarkButtons = await screen.findAllByRole('button', { name: /Save .* to favorites/i });
     expect(bookmarkButtons.length).toBeGreaterThan(0);
     fireEvent.click(bookmarkButtons[0]);
 

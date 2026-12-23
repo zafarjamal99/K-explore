@@ -1,5 +1,13 @@
 # Project state
 
+## Connected catalogue and organizer checkpoint
+
+The browser uses the PostgreSQL catalogue for all four event domains, public event details, city and category filters, search, ordering and pagination. The existing directory displays honest loading, empty and error states and labels synthetic events. Legacy timer-based multi-domain checkout is unreachable from the connected directory. Browser sign-in, registration, logout and profile updates use the backend session API. The contact and inquiry forms confirm that a submission was recorded after receiving a server response.
+
+The organizer console supports ownership-scoped event listing, creation and edits, venues, general admission tier creation, publishing and scheduling, unpublishing, cancellation and archival. Administrators can create an organizer for an existing account and review inquiries. The legacy artist and media sections and tour RSVP remain outside this connection. Assigned seating, tier updates, content management, reservation checkout, synchronized favorites and ticket history are pending.
+
+For local browser development run the backend on port 5000 and run the root Vite development server. Vite proxies /api locally. For hosting, use an HTTPS same-origin proxy or set VITE_API_BASE_URL to the API's /api URL on a same-site host.
+
 ## Account security checkpoint
 
 The API supports customer registration, login, logout, account reads and name changes. Sessions are persisted as token digests and checked for expiration and revocation on every authenticated call. Production issues Secure HttpOnly cookies. API writes verify the browser origin and require a custom CSRF header. CORS uses an exact origin allowlist. Inquiry management and tour creation require ADMIN or SUPER_ADMIN and record admin changes in the audit log.

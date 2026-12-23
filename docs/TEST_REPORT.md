@@ -24,3 +24,9 @@ Baseline: dea1207. Host runtime: Node 26.15.0 and npm 11.21.3.
 
 - Server `npm run build` and `npm run test:db` passed. The PostgreSQL suite verified registration, credential checks, hashed password and session storage, rotation, logout, expiry, safe profile fields, unauthorized and customer denial, cross-origin write rejection, administrator mutations and audit logging.
 - Verification and recovery still require a transactional email integration. Browser login wiring is pending.
+
+## Milestone 3 work in progress
+
+- Frontend build and all 50 Vitest tests passed. API-backed tests exercise domain switching, filtering, event details, saved events, account gating, real form responses and failure when the API returns HTML.
+- Backend build and all 3 PostgreSQL integration tests passed. The catalogue test verifies ownership isolation, draft exclusion, scheduled publication, availability, filtering and cancellation.
+- No payment, funded reservation or provider-hosted environment was exercised.

@@ -7,7 +7,6 @@ interface MultiDomainEventCardProps {
   event: DomainEvent;
   currency: CurrencyCode;
   onSelectEvent: (event: DomainEvent) => void;
-  onQuickBook: (event: DomainEvent) => void;
   onWatchVideo?: (videoUrl: string, title: string) => void;
   isBookmarked?: boolean;
   onToggleBookmark?: (event: DomainEvent) => void;
@@ -17,12 +16,12 @@ export default function MultiDomainEventCard({
   event,
   currency,
   onSelectEvent,
-  onQuickBook,
   onWatchVideo,
   isBookmarked = false,
   onToggleBookmark,
 }: MultiDomainEventCardProps) {
   const formattedDate = new Date(event.startDateTime).toLocaleDateString('en-US', {
+    timeZone: event.timeZone,
     month: 'short',
     day: 'numeric',
     weekday: 'short',
@@ -45,7 +44,7 @@ export default function MultiDomainEventCard({
     >
       {/* Media Cover Image */}
       <div style={{ position: 'relative', height: '240px', width: '100%', overflow: 'hidden' }}>
-        <img
+        {event.coverImage && <img
           src={event.coverImage}
           alt={event.title}
           loading="lazy"
@@ -55,7 +54,7 @@ export default function MultiDomainEventCard({
             objectFit: 'cover',
             transition: 'transform 0.4s ease',
           }}
-        />
+        />}
 
         {/* Top Badges */}
         <div style={{ position: 'absolute', top: '12px', left: '12px', display: 'flex', gap: '6px' }}>
@@ -92,6 +91,7 @@ export default function MultiDomainEventCard({
           >
             {event.category}
           </span>
+          {event.isSynthetic && <span className="eyebrow" style={{ background: 'var(--color-bg)', padding: '3px 8px', margin: 0 }}>Demo event</span>}
         </div>
 
         {/* Bookmark Favorite Button */}
@@ -264,7 +264,7 @@ export default function MultiDomainEventCard({
               From
             </span>
             <span style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--color-text)' }}>
-              {formatPrice(event.minPrice, currency)}
+              {event.ticketTiers.length ? formatPrice(event.minPrice, currency) : 'Pricing unavailable'}
             </span>
           </div>
 
@@ -272,13 +272,13 @@ export default function MultiDomainEventCard({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              onQuickBook(event);
+              onSelectEvent(event);
             }}
             className="btn btn-primary btn-sm"
             style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
             <Ticket size={14} />
-            <span>Book Tickets</span>
+            <span>Event details</span>
           </button>
         </div>
       </div>

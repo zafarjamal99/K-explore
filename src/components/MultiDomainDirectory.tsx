@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Sparkles,
   Music,
@@ -8,106 +8,71 @@ import {
   SlidersHorizontal,
   ArrowUpDown,
   X,
-  Play,
   Heart,
 } from 'lucide-react';
-import { DomainEvent, EventDomain, CurrencyCode, TicketTier } from '../types';
+import { DomainEvent, EventDomain, CurrencyCode } from '../types';
+import type { CatalogEvent, CatalogPage, CatalogSort } from '../../shared/catalogue';
+import { useApiData } from '../hooks/useApiData';
+import { toDomainEvent } from '../services/catalogue';
 import MultiDomainEventCard from './MultiDomainEventCard';
 import EventDetailModal from './EventDetailModal';
-import SeatAndTierSelectorModal from './SeatAndTierSelectorModal';
-import MultiStepCheckoutModal from './MultiStepCheckoutModal';
 
 interface MultiDomainDirectoryProps {
-  events: DomainEvent[];
+  categories: string[];
   activeDomain: EventDomain;
   selectedCity: string;
   currency: CurrencyCode;
   searchQuery: string;
   showToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
-  onBookingComplete: () => void;
   favorites?: string[];
   onToggleBookmark?: (event: DomainEvent) => void;
 }
 
 export default function MultiDomainDirectory({
-  events,
+  categories,
   activeDomain,
   selectedCity,
   currency,
   searchQuery,
   showToast,
-  onBookingComplete,
   favorites = [],
   onToggleBookmark,
 }: MultiDomainDirectoryProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
-  const [sortBy, setSortBy] = useState<'popular' | 'date' | 'price-asc' | 'price-desc'>('popular');
+  const [sortBy, setSortBy] = useState<CatalogSort>('popular');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
-
-  // Modals state
-  const [inspectingEvent, setInspectingEvent] = useState<DomainEvent | null>(null);
-  const [bookingEvent, setBookingEvent] = useState<DomainEvent | null>(null);
-  const [checkoutData, setCheckoutData] = useState<{
-    event: DomainEvent;
-    tier: TicketTier;
-    quantity: number;
-    seats: string[];
-  } | null>(null);
+  const [pagination, setPagination] = useState({ key: '', page: 1 });
+  const [inspectingSlug, setInspectingSlug] = useState<string | null>(null);
   const [videoModal, setVideoModal] = useState<{ url: string; title: string } | null>(null);
 
-  // Derive categories for the current domain
-  const domainEvents = useMemo(() => {
-    return events.filter((e) => e.domain === activeDomain);
-  }, [events, activeDomain]);
+  useEffect(() => {
+    const openLinkedEvent = () => {
+      const match = /^#event\/([a-z0-9-]+)$/.exec(window.location.hash);
+      if (match) setInspectingSlug(match[1]);
+    };
+    openLinkedEvent();
+    window.addEventListener('hashchange', openLinkedEvent);
+    return () => window.removeEventListener('hashchange', openLinkedEvent);
+  }, []);
 
-  const categories = useMemo(() => {
-    const cats = new Set<string>();
-    domainEvents.forEach((e) => cats.add(e.category));
-    return ['All', ...Array.from(cats)];
-  }, [domainEvents]);
-
-  // Filtered & Sorted Events
-  const filteredEvents = useMemo(() => {
-    let result = [...domainEvents];
-
-    // City Filter
-    if (selectedCity && selectedCity !== 'All Cities') {
-      result = result.filter((e) => e.city.toLowerCase() === selectedCity.toLowerCase());
+  function closeDetails() {
+    if (window.location.hash === '#event/' + inspectingSlug) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
+    setInspectingSlug(null);
+  }
 
-    // Category Filter
-    if (selectedCategory !== 'All') {
-      result = result.filter((e) => e.category === selectedCategory);
-    }
-
-    // Search Query
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      result = result.filter(
-        (e) =>
-          e.title.toLowerCase().includes(q) ||
-          e.venue.toLowerCase().includes(q) ||
-          e.city.toLowerCase().includes(q) ||
-          e.category.toLowerCase().includes(q) ||
-          e.description.toLowerCase().includes(q)
-      );
-    }
-
-    // Favorites Filter
-    if (showFavoritesOnly) {
-      result = result.filter((e) => favorites.includes(e.id));
-    }
-
-    // Sorting
-    result.sort((a, b) => {
-      if (sortBy === 'price-asc') return a.minPrice - b.minPrice;
-      if (sortBy === 'price-desc') return b.minPrice - a.minPrice;
-      if (sortBy === 'date') return new Date(a.startDateTime).getTime() - new Date(b.startDateTime).getTime();
-      return (b.isTrending ? 1 : 0) - (a.isTrending ? 1 : 0);
-    });
-
-    return result;
-  }, [domainEvents, selectedCity, selectedCategory, searchQuery, sortBy, showFavoritesOnly, favorites]);
+  const query = new URLSearchParams({ domain: activeDomain, sort: sortBy });
+  if (selectedCity !== 'All Cities') query.set('city', selectedCity);
+  if (selectedCategory !== 'All') query.set('category', selectedCategory);
+  if (searchQuery.trim()) query.set('q', searchQuery.trim());
+  if (showFavoritesOnly && favorites.length) query.set('ids', favorites.slice(0, 50).join(','));
+  const key = query.toString();
+  const page = key === pagination.key ? pagination.page : 1;
+  query.set('page', String(page));
+  const catalog = useApiData<CatalogPage>(showFavoritesOnly && !favorites.length ? null : '/events?' + query);
+  const detail = useApiData<CatalogEvent>(inspectingSlug ? '/events/' + encodeURIComponent(inspectingSlug) : null);
+  const filteredEvents = catalog.data?.items.map(toDomainEvent) ?? [];
 
   const domainDescriptions: Record<EventDomain, { title: string; subtitle: string; icon: React.ReactNode }> = {
     concerts: {
@@ -176,7 +141,7 @@ export default function MultiDomainDirectory({
           <span style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>Sort By:</span>
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as any)}
+            onChange={(e) => setSortBy(e.target.value as CatalogSort)}
             style={{
               padding: '6px 12px',
               borderRadius: '6px',
@@ -205,7 +170,7 @@ export default function MultiDomainDirectory({
           marginBottom: '32px',
         }}
       >
-        {categories.map((cat) => (
+        {['All', ...categories.filter((category) => category !== 'All')].map((cat) => (
           <button
             key={cat}
             type="button"
@@ -227,12 +192,19 @@ export default function MultiDomainDirectory({
           style={{ fontSize: '0.8125rem', fontWeight: showFavoritesOnly ? 700 : 500, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
         >
           <Heart size={13} fill={showFavoritesOnly ? '#EF4444' : 'none'} color={showFavoritesOnly ? '#EF4444' : 'currentColor'} />
-          <span>Saved ({favorites.filter((id) => domainEvents.some((e) => e.id === id)).length})</span>
+          <span>Saved</span>
         </button>
       </div>
 
       {/* Events Grid */}
-      {filteredEvents.length === 0 ? (
+      {catalog.status === 'loading' ? (
+        <p role="status">Loading events…</p>
+      ) : catalog.status === 'error' ? (
+        <div role="alert">
+          <p>Events are unavailable right now.</p>
+          <button className="btn btn-secondary btn-sm" onClick={catalog.retry}>Try again</button>
+        </div>
+      ) : filteredEvents.length === 0 ? (
         <div
           style={{
             textAlign: 'center',
@@ -243,7 +215,7 @@ export default function MultiDomainDirectory({
           }}
         >
           <Sparkles size={36} style={{ margin: '0 auto 12px auto', color: 'var(--color-champagne)' }} />
-          <h3 style={{ margin: '0 0 8px 0', fontSize: '1.2rem' }}>No Events Match Your Filters</h3>
+          <h3 style={{ margin: '0 0 8px 0', fontSize: '1.2rem' }}>{showFavoritesOnly ? 'No saved events match your filters' : 'No events match your filters'}</h3>
           <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.875rem', marginBottom: '20px' }}>
             Try switching city to &ldquo;All Cities&rdquo; or clearing your search query.
           </p>
@@ -261,7 +233,7 @@ export default function MultiDomainDirectory({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))',
             gap: '24px',
           }}
         >
@@ -270,8 +242,7 @@ export default function MultiDomainDirectory({
               key={event.id}
               event={event}
               currency={currency}
-              onSelectEvent={(ev) => setInspectingEvent(ev)}
-              onQuickBook={(ev) => setBookingEvent(ev)}
+              onSelectEvent={(ev) => setInspectingSlug(ev.slug)}
               onWatchVideo={(url, title) => setVideoModal({ url, title })}
               isBookmarked={favorites.includes(event.id)}
               onToggleBookmark={onToggleBookmark}
@@ -280,46 +251,26 @@ export default function MultiDomainDirectory({
         </div>
       )}
 
-      {/* Event Detail Inspection Modal */}
-      {inspectingEvent && (
+      {(page > 1 || catalog.data?.hasMore) && (
+        <nav aria-label="Event pages" style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
+          <button className="btn btn-secondary btn-sm" disabled={page <= 1} onClick={() => setPagination({ key, page: page - 1 })}>Previous</button>
+          <span>Page {page}</span>
+          <button className="btn btn-secondary btn-sm" disabled={!catalog.data?.hasMore} onClick={() => setPagination({ key, page: page + 1 })}>Next</button>
+        </nav>
+      )}
+
+      {inspectingSlug && detail.status === 'loading' && <p role="status">Loading event details…</p>}
+      {inspectingSlug && detail.status === 'error' && (
+        <div role="alert">
+          <p>This event is unavailable.</p>
+          <button className="btn btn-secondary btn-sm" onClick={closeDetails}>Dismiss</button>
+        </div>
+      )}
+      {detail.data && (
         <EventDetailModal
-          event={inspectingEvent}
+          event={toDomainEvent(detail.data)}
           currency={currency}
-          onClose={() => setInspectingEvent(null)}
-          onBookTickets={(ev) => {
-            setInspectingEvent(null);
-            setBookingEvent(ev);
-          }}
-          showToast={showToast}
-        />
-      )}
-
-      {/* Visual Seat Map & Tier Selector Modal */}
-      {bookingEvent && (
-        <SeatAndTierSelectorModal
-          event={bookingEvent}
-          currency={currency}
-          onClose={() => setBookingEvent(null)}
-          onProceedToCheckout={(ev, tier, qty, seats) => {
-            setBookingEvent(null);
-            setCheckoutData({ event: ev, tier, quantity: qty, seats });
-          }}
-          showToast={showToast}
-        />
-      )}
-
-      {/* Multi-Step Checkout Modal */}
-      {checkoutData && (
-        <MultiStepCheckoutModal
-          event={checkoutData.event}
-          tier={checkoutData.tier}
-          quantity={checkoutData.quantity}
-          seats={checkoutData.seats}
-          currency={currency}
-          onClose={() => setCheckoutData(null)}
-          onBookingSuccess={() => {
-            onBookingComplete();
-          }}
+          onClose={closeDetails}
           showToast={showToast}
         />
       )}

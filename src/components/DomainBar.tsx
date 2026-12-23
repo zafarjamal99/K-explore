@@ -1,18 +1,20 @@
 import React from 'react';
 import { Music, Trophy, Theater as TheaterIcon, Briefcase, MapPin, Search, Ticket, Globe, Heart } from 'lucide-react';
 import { EventDomain, CurrencyCode } from '../types';
-import { CITIES } from '../data/multiDomainData';
 
 interface DomainBarProps {
   activeDomain: EventDomain;
   onSelectDomain: (domain: EventDomain) => void;
   selectedCity: string;
+  cities: string[];
   onSelectCity: (city: string) => void;
   currency: CurrencyCode;
   onSelectCurrency: (curr: CurrencyCode) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onOpenMyBookings: () => void;
+  onOpenAccount: () => void;
+  signedIn: boolean;
   bookingsCount: number;
   savedCount?: number;
   onOpenSaved?: () => void;
@@ -22,12 +24,15 @@ export default function DomainBar({
   activeDomain,
   onSelectDomain,
   selectedCity,
+  cities,
   onSelectCity,
   currency,
   onSelectCurrency,
   searchQuery,
   onSearchChange,
   onOpenMyBookings,
+  onOpenAccount,
+  signedIn,
   bookingsCount,
   savedCount = 0,
   onOpenSaved,
@@ -58,9 +63,9 @@ export default function DomainBar({
           <span className="eyebrow" style={{ margin: 0, color: 'var(--color-champagne)' }}>
             EXPLORE EVENT DOMAINS
           </span>
-          <span style={{ fontSize: '0.78125rem', color: 'var(--color-text-secondary)' }}>
-            Curated Live Experiences &middot; Instant Ticketing
-          </span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenAccount}>
+            {signedIn ? 'Account' : 'Sign in'}
+          </button>
         </div>
 
         {/* 4 Domain Navigation Options */}
@@ -180,7 +185,7 @@ export default function DomainBar({
                 outline: 'none',
               }}
             >
-              {CITIES.map((c) => (
+              {['All Cities', ...cities].map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>

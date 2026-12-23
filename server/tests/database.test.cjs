@@ -214,3 +214,96 @@ test('authentication isolates accounts and protects administrator operations', a
     await db.$disconnect();
   }
 });
+
+test('organizer access is scoped and only published events reach the catalogue', async () => {
+  assert.equal(process.env.APP_ENV, 'demo');
+  assert.match(new URL(process.env.DATABASE_URL).pathname, /_demo$/);
+  const { createHash, randomBytes } = require('node:crypto');
+  const keys = [randomUUID(), randomUUID()];
+  const users = [];
+  const organizers = [];
+  let venueId;
+  let eventId;
+  let tierId;
+  const slug = `catalogue-test-${keys[0]}`;
+
+  try {
+    await withServer(async (origin) => {
+      const cookies = [];
+      for (const key of keys) {
+        const token = randomBytes(32).toString('base64url');
+        const tokenHash = createHash('sha256').update(token).digest('hex');
+        const user = await db.user.create({
+          data: {
+            email: `${key}@example.invalid`, name: 'Catalogue Test', passwordHash: 'unused',
+            role: 'ORGANIZER', sessions: { create: { tokenHash, expiresAt: new Date(Date.now() + 60_000) } },
+          },
+        });
+        users.push(user.id);
+        const organizer = await db.organizer.create({
+          data: { slug: key, name: 'Catalogue Test', members: { create: { userId: user.id } } },
+        });
+        organizers.push(organizer.id);
+        cookies.push(`kx_session=${token}`);
+      }
+      const [ownCookie, otherCookie] = cookies;
+      const own = { headers: { cookie: ownCookie } };
+      const other = { headers: { cookie: otherCookie } };
+      const venue = await post(origin, '/api/organizer/venues', {
+        slug, name: 'Catalogue Venue', city: 'Catalogue City', country: 'India',
+      }, own);
+      assert.equal(venue.status, 201);
+      venueId = (await venue.json()).data.id;
+      const input = {
+        organizerId: organizers[0], title: 'Catalogue Release Test', slug, description: 'A draft fixture for the publishing workflow.',
+        domain: 'theater', category: 'Catalogue Category', venueId, startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+        timeZone: 'Asia/Kolkata',
+      };
+      assert.equal((await post(origin, '/api/organizer/events', input, other)).status, 404);
+      const created = await post(origin, '/api/organizer/events', input, own);
+      assert.equal(created.status, 201);
+      const event = (await created.json()).data;
+      eventId = event.id;
+      assert.equal(event.status, 'DRAFT');
+      assert.equal(event.isSynthetic, true);
+      assert.equal((await fetch(origin + `/api/events/${slug}`)).status, 404);
+
+      const otherList = await fetch(origin + '/api/organizer/events', other).then((result) => result.json());
+      assert.deepEqual(otherList.data.items, []);
+      const otherPatch = await post(origin, `/api/organizer/events/${eventId}`, { title: 'Changed' }, { ...other, method: 'PATCH' });
+      assert.equal(otherPatch.status, 404);
+      const statusUrl = `/api/organizer/events/${eventId}/status`;
+      const status = (body) => post(origin, statusUrl, body, { ...own, method: 'PATCH' });
+      assert.equal((await status({ status: 'PUBLISHED' })).status, 409);
+      const tier = await post(origin, `/api/organizer/events/${eventId}/tiers`, {
+        name: 'Stalls', capacity: 15, unitPriceMinor: 1200,
+      }, own);
+      assert.equal(tier.status, 201);
+      tierId = (await tier.json()).data.id;
+
+      assert.equal((await status({ status: 'PUBLISHED', publishAt: new Date(Date.now() + 60_000).toISOString() })).status, 200);
+      assert.equal((await fetch(origin + `/api/events/${slug}`)).status, 404);
+      assert.equal((await status({ status: 'PUBLISHED', publishAt: null })).status, 200);
+      const list = await fetch(origin + '/api/events?domain=theater&city=catalogue%20city&sort=price-asc&q=release&limit=1')
+        .then((result) => result.json());
+      assert.equal(list.data.items.length, 1);
+      assert.equal(list.data.items[0].slug, slug);
+      assert.equal(list.data.items[0].tiers[0].available, 15);
+      assert.equal(list.data.items[0].isBookable, true);
+      assert.equal(list.data.hasMore, false);
+      const facets = await fetch(origin + '/api/events/filters?domain=theater').then((result) => result.json());
+      assert.ok(facets.data.categories.includes('Catalogue Category'));
+      assert.ok(facets.data.cities.includes('Catalogue City'));
+      assert.equal((await status({ status: 'CANCELLED' })).status, 200);
+      assert.equal((await fetch(origin + `/api/events/${slug}`)).status, 404);
+    });
+  } finally {
+    if (users.length) await db.auditLog.deleteMany({ where: { actorId: { in: users } } });
+    if (tierId) await db.ticketTier.deleteMany({ where: { id: tierId } });
+    if (eventId) await db.event.deleteMany({ where: { id: eventId } });
+    if (venueId) await db.venue.deleteMany({ where: { id: venueId } });
+    if (organizers.length) await db.organizer.deleteMany({ where: { id: { in: organizers } } });
+    if (users.length) await db.user.deleteMany({ where: { id: { in: users } } });
+    await db.$disconnect();
+  }
+});

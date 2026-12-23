@@ -398,6 +398,66 @@ select option {
   animation: fadeIn 250ms var(--ease-luxury);
 }
 
+.platform-dialog {
+  width: min(540px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: clamp(16px, 4vw, 28px);
+  overflow: auto;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.platform-dialog-wide {
+  width: min(780px, calc(100vw - 32px));
+}
+
+.platform-dialog::backdrop {
+  background: var(--modal-overlay);
+}
+
+.platform-dialog-header,
+.platform-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.platform-dialog-header {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.platform-form {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.platform-form label,
+.platform-list-item label {
+  display: grid;
+  gap: 4px;
+}
+
+.platform-form :is(input, textarea, select),
+.platform-list-item select {
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-background);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+.platform-list-item {
+  border-top: 1px solid var(--color-border);
+  padding: 12px 0;
+}
+
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }

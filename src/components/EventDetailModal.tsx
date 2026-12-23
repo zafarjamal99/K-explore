@@ -22,7 +22,6 @@ interface EventDetailModalProps {
   event: DomainEvent;
   currency: CurrencyCode;
   onClose: () => void;
-  onBookTickets: (event: DomainEvent) => void;
   showToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
 }
 
@@ -30,7 +29,6 @@ export default function EventDetailModal({
   event,
   currency,
   onClose,
-  onBookTickets,
   showToast,
 }: EventDetailModalProps) {
   const [activeMediaTab, setActiveMediaTab] = useState<'video' | 'photo'>('photo');
@@ -44,14 +42,19 @@ export default function EventDetailModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  const handleShare = () => {
-    navigator.clipboard?.writeText(window.location.origin + '#' + event.slug);
-    setCopiedLink(true);
-    showToast('Event link copied to clipboard.', 'success');
-    setTimeout(() => setCopiedLink(false), 2000);
+  const handleShare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.origin + window.location.pathname + '#event/' + event.slug);
+      setCopiedLink(true);
+      showToast('Event link copied to clipboard.', 'success');
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      showToast('Could not copy the event link.', 'error');
+    }
   };
 
   const formattedDate = new Date(event.startDateTime).toLocaleDateString('en-US', {
+    timeZone: event.timeZone,
     weekday: 'long',
     month: 'long',
     day: 'numeric',
@@ -101,13 +104,13 @@ export default function EventDetailModal({
               allowFullScreen
               style={{ width: '100%', height: '100%', border: 'none' }}
             />
-          ) : (
+          ) : event.coverImage ? (
             <img
               src={event.coverImage}
               alt={event.title}
               style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             />
-          )}
+          ) : null}
 
           {/* Close button */}
           <button
@@ -201,16 +204,9 @@ export default function EventDetailModal({
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)' }}>Tickets start from</div>
               <div style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--color-champagne)', marginBottom: '8px' }}>
-                {formatPrice(event.minPrice, currency)}
+                {event.ticketTiers.length ? formatPrice(event.minPrice, currency) : 'Pricing unavailable'}
               </div>
-              <button
-                type="button"
-                onClick={() => onBookTickets(event)}
-                className="btn btn-primary"
-                style={{ padding: '10px 24px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-              >
-                <Ticket size={16} /> Select Seats &amp; Book
-              </button>
+              <p>Online booking is unavailable.</p>
             </div>
           </div>
 
@@ -409,14 +405,6 @@ export default function EventDetailModal({
               <span>{copiedLink ? 'Link Copied' : 'Share Event'}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => onBookTickets(event)}
-              className="btn btn-primary"
-              style={{ padding: '10px 28px', fontWeight: 600 }}
-            >
-              Book Now &rarr;
-            </button>
           </div>
         </div>
       </div>

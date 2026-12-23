@@ -152,6 +152,8 @@ export interface DomainEvent {
   country: string;
   venue: string;
   startDateTime: string;
+  timeZone?: string;
+  isSynthetic?: boolean;
   doorsOpenTime?: string;
   coverImage: string;
   thumbnailUrl: string;

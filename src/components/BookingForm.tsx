@@ -1,28 +1,27 @@
 import React, { useState } from 'react';
 import { Send, Shield, CheckCircle2, DollarSign, Calendar, MapPin, Building, AlertCircle, Loader2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
-import { saveBookingInquiry } from '../utils/storageUtils';
+import { apiRequest } from '../services/api';
 import { BookingInquiry } from '../types';
 
 interface BookingFormProps {
   artistName: string;
   showToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
-  onInquiryCreated?: (inquiry: BookingInquiry) => void;
 }
 
-export default function BookingForm({ artistName, showToast, onInquiryCreated }: BookingFormProps) {
+export default function BookingForm({ artistName, showToast }: BookingFormProps) {
   const [formData, setFormData] = useState({
     promoterName: '',
     organization: '',
     promoterEmail: '',
     promoterPhone: '',
-    eventDate: '2026-12-15',
+    eventDate: '',
     venueName: '',
     cityCountry: '',
     capacity: 2500,
     offeredBudgetUsd: 125000,
     eventDetails: '',
-    agreeTerms: true,
+    agreeTerms: false,
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -57,6 +56,7 @@ export default function BookingForm({ artistName, showToast, onInquiryCreated }:
     }
     if (!formData.promoterPhone.trim()) errs.promoterPhone = 'Direct telephone / agency line is required.';
     if (!formData.venueName.trim()) errs.venueName = 'Venue name is required.';
+    if (!formData.eventDate) errs.eventDate = 'An event date is required.';
     if (!formData.cityCountry.trim()) errs.cityCountry = 'City & Country are required.';
     if (formData.offeredBudgetUsd <= 0) errs.offeredBudgetUsd = 'Please specify proposed budget.';
     if (!formData.agreeTerms) errs.agreeTerms = 'You must confirm booking agent representation terms.';
@@ -75,11 +75,8 @@ export default function BookingForm({ artistName, showToast, onInquiryCreated }:
 
     setIsSubmitting(true);
 
-    // Simulate server-side reCAPTCHA v3 & DB latency
-    await new Promise((r) => setTimeout(r, 600));
-
     try {
-      const created = saveBookingInquiry({
+      const input = {
         artistName,
         promoterName: formData.promoterName.trim(),
         organization: formData.organization.trim() || undefined,
@@ -91,11 +88,13 @@ export default function BookingForm({ artistName, showToast, onInquiryCreated }:
         capacity: Number(formData.capacity),
         offeredBudgetUsd: Number(formData.offeredBudgetUsd),
         eventDetails: formData.eventDetails.trim(),
-      });
+      };
+      const { inquiry } = await apiRequest<{ inquiry: Pick<BookingInquiry, 'id' | 'status' | 'createdAt'> }>(
+        '/forms/booking', { method: 'POST', body: input },
+      );
 
-      setConfirmedInquiry(created);
-      onInquiryCreated?.(created);
-      showToast('Tour booking inquiry submitted to representation.', 'success');
+      setConfirmedInquiry({ ...input, ...inquiry });
+      showToast('Tour booking inquiry recorded.', 'success');
 
       try {
         confetti({
@@ -171,7 +170,7 @@ export default function BookingForm({ artistName, showToast, onInquiryCreated }:
                 marginBottom: '6px',
               }}
             >
-              Inquiry Dispatched to Booking Agency
+              Booking Inquiry Received
             </h3>
             <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.9rem', marginBottom: '24px' }}>
               Reference ID:{' '}
@@ -435,7 +434,7 @@ export default function BookingForm({ artistName, showToast, onInquiryCreated }:
                   style={{ marginTop: '2px', accentColor: 'var(--color-accent-deep)' }}
                 />
                 <span>
-                  I confirm that I am an authorized promoter or talent buyer. This inquiry will be routed to agency management and stored locally for audit.
+                  I confirm that I am an authorized promoter or talent buyer.
                 </span>
               </label>
               {errors.agreeTerms && <span style={errorSpanStyle}><AlertCircle size={13} /> {errors.agreeTerms}</span>}

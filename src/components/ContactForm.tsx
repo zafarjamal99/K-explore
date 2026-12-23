@@ -1,14 +1,13 @@
 import React, { useState } from 'react';
 import { Send, Shield, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
-import { saveContactSubmission } from '../utils/storageUtils';
+import { apiRequest } from '../services/api';
 import { ContactSubmission } from '../types';
 
 interface ContactFormProps {
   showToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
-  onContactCreated?: (contact: ContactSubmission) => void;
 }
 
-export default function ContactForm({ showToast, onContactCreated }: ContactFormProps) {
+export default function ContactForm({ showToast }: ContactFormProps) {
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -58,20 +57,17 @@ export default function ContactForm({ showToast, onContactCreated }: ContactForm
     }
 
     setIsSubmitting(true);
-    await new Promise((r) => setTimeout(r, 450));
-
     try {
-      const created = saveContactSubmission({
+      await apiRequest('/forms/contact', { method: 'POST', body: {
         fullName: formData.fullName.trim(),
         email: formData.email.trim(),
         category: formData.category,
         subject: formData.subject.trim(),
         message: formData.message.trim(),
-      });
+      } });
 
       setIsSuccess(true);
-      onContactCreated?.(created);
-      showToast('Message sent to management office.', 'success');
+      showToast('Your message was recorded.', 'success');
       setFormData({
         fullName: '',
         email: '',
@@ -138,7 +134,7 @@ export default function ContactForm({ showToast, onContactCreated }: ContactForm
               Message Received
             </h3>
             <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.9rem', marginBottom: '24px' }}>
-              Thank you. Our artist management team typically responds within 24 to 48 business hours.
+              Your message has been recorded for review.
             </p>
             <button type="button" onClick={() => setIsSuccess(false)} className="btn btn-secondary btn-sm">
               Send Another Note
