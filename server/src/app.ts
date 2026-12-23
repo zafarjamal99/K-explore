@@ -32,7 +32,7 @@ app.use(cors({
   origin: (origin, done) => done(null, Boolean(origin && clientOrigins.has(origin))),
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'X-CSRF-Protection'],
+  allowedHeaders: ['Content-Type', 'X-CSRF-Protection', 'Idempotency-Key'],
 }));
 
 app.use('/api', (req, _res, next) => {

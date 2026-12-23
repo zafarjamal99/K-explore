@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: K-Explore API
-  version: 0.4.0
+  version: 0.5.0
   description: PostgreSQL-backed artist discovery, forms and account sessions. State-changing API requests require X-CSRF-Protection with value 1. Browsers must use a configured frontend origin.
 paths:
   /api/events:
@@ -61,6 +61,108 @@ paths:
           description: Published event with ticket tiers and schedule
         '404':
           description: Published event unavailable
+  /api/events/{slug}/tiers/{tierId}/seats:
+    parameters:
+      - in: path
+        name: slug
+        required: true
+        schema: { type: string }
+      - in: path
+        name: tierId
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getAssignedSeats
+      responses:
+        '200':
+          description: Seat layout positions and current availability
+        '404':
+          description: Assigned seating unavailable
+  /api/orders:
+    get:
+      operationId: listOwnOrders
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 1 }
+      responses:
+        '200':
+          description: Orders associated with the current account
+        '401':
+          description: Sign-in required
+    post:
+      operationId: reserveTickets
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 120 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [eventId, tierId, quantity]
+              properties:
+                eventId: { type: string, maxLength: 150 }
+                tierId: { type: string, maxLength: 150 }
+                quantity: { type: integer, minimum: 1, maximum: 10 }
+                seatIds:
+                  type: array
+                  uniqueItems: true
+                  maxItems: 10
+                  items: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Existing reservation for an idempotent retry
+        '201':
+          description: Server-priced reservation and expiring seat hold
+        '400':
+          description: Invalid reservation or missing idempotency key
+        '401':
+          description: Sign-in required
+        '404':
+          description: Event or tier unavailable
+        '409':
+          description: Reservation conflicts with event state, capacity, seat claims or idempotency
+  /api/orders/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      operationId: getOwnOrder
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Current order and hold state
+        '404':
+          description: Order absent or outside caller's account
+  /api/orders/{id}/cancel:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      operationId: cancelOwnReservation
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Cancelled or previously expired reservation
+        '404':
+          description: Order absent or outside caller's account
+        '409':
+          description: Order requires cancellation review
   /api/admin/organizers:
     post:
       operationId: createOrganizer
@@ -161,7 +263,7 @@ paths:
         - sessionCookie: []
       responses:
         '201':
-          description: General admission tier added to a draft event
+          description: General admission or assigned seating tier added to a draft event
         '404':
           description: Event absent or outside caller's scope
         '409':

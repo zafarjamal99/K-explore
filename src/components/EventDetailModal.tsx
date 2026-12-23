@@ -22,6 +22,7 @@ interface EventDetailModalProps {
   event: DomainEvent;
   currency: CurrencyCode;
   onClose: () => void;
+  onReserve?: () => void;
   showToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
 }
 
@@ -29,6 +30,7 @@ export default function EventDetailModal({
   event,
   currency,
   onClose,
+  onReserve,
   showToast,
 }: EventDetailModalProps) {
   const [activeMediaTab, setActiveMediaTab] = useState<'video' | 'photo'>('photo');
@@ -206,7 +208,9 @@ export default function EventDetailModal({
               <div style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--color-champagne)', marginBottom: '8px' }}>
                 {event.ticketTiers.length ? formatPrice(event.minPrice, currency) : 'Pricing unavailable'}
               </div>
-              <p>Online booking is unavailable.</p>
+              {onReserve
+                ? <button className="btn btn-primary" type="button" onClick={onReserve}>Reserve tickets</button>
+                : <p>Online booking is unavailable.</p>}
             </div>
           </div>
 

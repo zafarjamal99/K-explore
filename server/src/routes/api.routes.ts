@@ -5,6 +5,7 @@ import { listInquiries, submitBookingInquiry, submitContactForm, updateInquiry }
 import { getLiveStreamStatus, getMediaGallery } from '../controllers/media.controller';
 import { getProfile, login, logout, register, updateProfile } from '../controllers/auth.controller';
 import { getEvent, getFilters, listEvents } from '../controllers/catalogue.controller';
+import { cancelOrderHold, createReservation, getReservation, listReservations, listSeats } from '../controllers/booking.controller';
 import {
   changeEventStatus, createEvent, createEventTier, createOrganizer, createVenue, listOrganizerEvents,
   listOrganizers, listVenues, updateEvent,
@@ -37,6 +38,13 @@ router.patch('/auth/me', requireSession, route(updateProfile));
 router.get('/events', route(listEvents));
 router.get('/events/filters', route(getFilters));
 router.get('/events/:slug', route(getEvent));
+router.get('/events/:slug/tiers/:tierId/seats', route(listSeats));
+
+router.use('/orders', requireSession);
+router.post('/orders', route(createReservation));
+router.get('/orders', route(listReservations));
+router.get('/orders/:id', route(getReservation));
+router.post('/orders/:id/cancel', route(cancelOrderHold));
 
 router.post('/admin/organizers', requireSession, admins, route(createOrganizer));
 router.use('/organizer', requireSession, managers);

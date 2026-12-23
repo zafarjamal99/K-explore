@@ -71,13 +71,14 @@ describe('K Explore Multi-Domain Platform Integration Suite', () => {
     });
   });
 
-  it('loads event details and shows checkout is unavailable', async () => {
+  it('loads bookable event details and asks the customer to sign in before reserving', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /Conferences & Summits/i }));
     const card = (await screen.findByText(/Global AI & Autonomous Agents World Summit 2026/i)).closest('article');
     fireEvent.click(within(card!).getByRole('button', { name: /Event details/i }));
     const details = await screen.findByRole('dialog');
-    expect(within(details).getByText(/Online booking is unavailable/i)).toBeInTheDocument();
+    fireEvent.click(within(details).getByRole('button', { name: /Reserve tickets/i }));
+    expect(await screen.findByRole('dialog', { name: 'Sign in' })).toBeInTheDocument();
   });
 
   it('shows a failure state when the event API returns frontend HTML', async () => {

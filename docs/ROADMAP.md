@@ -5,9 +5,9 @@
 | 0. Baseline and continuity | P0, first | Complete in c1c95dc |
 | 1. PostgreSQL foundation | P0, M0 | Implemented and verified locally |
 | 2. Authentication and authorization | P0, M1 | Core backend implemented and tested. Email features await provider integration |
-| 3. Discovery and organizer CMS | P0, M1–2 | WIP. Catalogue, organizer drafts, event editing, publish scheduling, cancellation and GA tier creation implemented. Assigned seating and artist/media management remain |
-| 4. Transactional booking | P0, M1–3 | Next for the connected catalogue |
-| 5. Verified payments and refunds | P0, M4 and Razorpay test credentials for live sandbox verification | Pending |
+| 3. Discovery and organizer CMS | P0, M1–2 | WIP. Catalogue, organizer editing, publication, cancellation and assigned/GA tier creation implemented. Artist/media management remains |
+| 4. Transactional booking | P0, M1–3 | Holds, expiration, race protection, pricing and order history verified. Confirmed-order refunds depend on M5 |
+| 5. Verified payments and refunds | P0, M4 and Razorpay test credentials for sandbox verification | Next |
 | 6. Tickets and check-in | P0, M2 and M4–5 | Pending |
 | 7. Dashboard and communications | P1, M2 and M4–6 | Pending |
 | 8. Streaming, chat and playback | P1, M1–3 and authorized media | Pending |

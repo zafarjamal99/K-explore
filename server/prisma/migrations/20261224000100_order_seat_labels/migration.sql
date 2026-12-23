@@ -1,0 +1,1 @@
+ALTER TABLE "OrderItem" ADD COLUMN "seatLabels" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

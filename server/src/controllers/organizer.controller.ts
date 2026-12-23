@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
 import { Request, Response } from 'express';
 import { z } from 'zod';
 import { db } from '../db';
@@ -153,6 +154,9 @@ export const updateEvent = async (req: Request, res: Response) => {
     const scheduleChanged = (changes.startsAt && changes.startsAt.getTime() !== event.startsAt.getTime()) ||
       (changes.endsAt !== undefined && changes.endsAt?.getTime() !== event.endsAt?.getTime());
     const venueChanged = changes.venueId && changes.venueId !== event.venueId;
+    if (venueChanged && await tx.eventSeat.count({ where: { eventId: id } })) {
+      throw new HttpError(409, 'Remove the existing seat configuration before changing venues');
+    }
     if ((venueChanged || scheduleChanged) &&
         await tx.order.count({ where: { eventId: id, status: { in: ['PENDING', 'CONFIRMED'] } } })) {
       throw new HttpError(409, 'Schedule or venue changes require resolving active orders');
@@ -217,13 +221,30 @@ export const createEventTier = async (req: Request, res: Response) => {
     name: text,
     capacity: z.number().int().positive().max(100_000),
     unitPriceMinor: z.number().int().min(0).max(100_000_000),
-  }).strict().parse(req.body);
+    seats: z.array(z.object({ section: text, row: text, label: text }).strict()).min(1).max(500).optional(),
+  }).strict()
+    .refine((tier) => !tier.seats || tier.seats.length === tier.capacity, 'Assigned tier capacity must equal the number of seats')
+    .parse(req.body);
+  const { seats, ...tierInput } = input;
   const data = await write(async (tx) => {
     const event = await requireEvent(tx, actor, eventId);
     if (event.status !== 'DRAFT') throw new HttpError(409, 'Set the event to draft before configuring tiers');
     const tier = await tx.ticketTier.create({
-      data: { ...input, eventId, mode: 'GENERAL_ADMISSION', currency: 'USD' },
+      data: { ...tierInput, eventId, mode: seats ? 'ASSIGNED' : 'GENERAL_ADMISSION', currency: 'USD' },
     });
+    if (seats) {
+      const name = `Event ${event.id}`;
+      const layout = await tx.seatingLayout.upsert({
+        where: { venueId_name: { venueId: event.venueId, name } },
+        create: { venueId: event.venueId, name },
+        update: {},
+      });
+      const rows = seats.map((seat) => ({ ...seat, layoutId: layout.id, id: randomUUID() }));
+      await tx.seat.createMany({ data: rows });
+      await tx.eventSeat.createMany({
+        data: rows.map((seat) => ({ eventId, tierId: tier.id, seatId: seat.id })),
+      });
+    }
     await audit(tx, actor.id, 'ticket_tier.created', tier.id, 'TicketTier');
     return tier;
   });

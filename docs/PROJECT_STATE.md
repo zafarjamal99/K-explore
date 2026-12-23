@@ -1,5 +1,11 @@
 # Project state
 
+## Reservation checkpoint
+
+Signed-in customers can reserve general admission inventory or select a configured seat, retrieve their own orders across devices, and cancel a pending hold. The API fixes the price from the stored tier and caps holds at ten minutes or the event start, whichever comes first. Pending reservations never claim payment or ticket issuance. Expiration is enforced during reservations, exposed on reads, and cleaned up by the server every minute.
+
+Organizers can create an assigned seating tier in a draft event using seat rows that belong to the venue. Buyers see real seat availability. PostgreSQL event row locks serialize inventory mutations, with an event/seat uniqueness constraint as a second guard. Tickets and confirmed-order refunds depend on the next milestones.
+
 ## Connected catalogue and organizer checkpoint
 
 The browser uses the PostgreSQL catalogue for all four event domains, public event details, city and category filters, search, ordering and pagination. The existing directory displays honest loading, empty and error states and labels synthetic events. Legacy timer-based multi-domain checkout is unreachable from the connected directory. Browser sign-in, registration, logout and profile updates use the backend session API. The contact and inquiry forms confirm that a submission was recorded after receiving a server response.

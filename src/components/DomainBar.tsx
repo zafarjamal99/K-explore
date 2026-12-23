@@ -15,7 +15,6 @@ interface DomainBarProps {
   onOpenMyBookings: () => void;
   onOpenAccount: () => void;
   signedIn: boolean;
-  bookingsCount: number;
   savedCount?: number;
   onOpenSaved?: () => void;
 }
@@ -33,7 +32,6 @@ export default function DomainBar({
   onOpenMyBookings,
   onOpenAccount,
   signedIn,
-  bookingsCount,
   savedCount = 0,
   onOpenSaved,
 }: DomainBarProps) {
@@ -271,11 +269,6 @@ export default function DomainBar({
           >
             <Ticket size={15} style={{ color: 'var(--color-champagne)' }} />
             <span>My Tickets</span>
-            {bookingsCount > 0 && (
-              <span className="badge badge-open" style={{ padding: '1px 6px', fontSize: '0.65rem' }}>
-                {bookingsCount}
-              </span>
-            )}
           </button>
         </div>
       </div>

@@ -30,3 +30,9 @@ Baseline: dea1207. Host runtime: Node 26.15.0 and npm 11.21.3.
 - Frontend build and all 50 Vitest tests passed. API-backed tests exercise domain switching, filtering, event details, saved events, account gating, real form responses and failure when the API returns HTML.
 - Backend build and all 3 PostgreSQL integration tests passed. The catalogue test verifies ownership isolation, draft exclusion, scheduled publication, availability, filtering and cancellation.
 - No payment, funded reservation or provider-hosted environment was exercised.
+
+## Milestone 4
+
+- Frontend build and all 50 Vitest tests passed. Backend build and all four PostgreSQL integration tests passed.
+- PostgreSQL applied the order seat label migration. Concurrent attempts for one assigned seat produced one success and one conflict. Two competing general admission requests stayed within tier capacity. The tests also verified price calculation, order isolation, idempotent replay, seat release and rebooking after expiry.
+- Payment and ticket issuance remain unavailable in the reservation UI.

@@ -43,7 +43,10 @@ test('demo catalogue and form submissions survive closing and reopening the API'
       assert.equal(profile.data.albums.length, 3);
       assert.equal(profile.data.tours.length, 8);
       assert.equal(profile.data.posts.length, 2);
-      assert.deepEqual(await db.event.groupBy({ by: ['category'], orderBy: { category: 'asc' }, _count: true }), [
+      assert.deepEqual(await db.event.groupBy({
+        by: ['category'], where: { organizer: { slug: 'k-explore-demo' } },
+        orderBy: { category: 'asc' }, _count: true,
+      }), [
         { category: 'CONCERTS', _count: 3 },
         { category: 'SPORTS', _count: 3 },
         { category: 'THEATER', _count: 2 },

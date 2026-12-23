@@ -95,8 +95,18 @@ export default function OrganizerConsole({ onClose, account }: { onClose: () => 
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    const seatRows = String(data.get('seats') ?? '').trim().split(/\r?\n/).filter(Boolean);
+    const seats = seatRows.map((line) => {
+      const [section, row, label] = line.split('/').map((value) => value.trim());
+      return { section, row, label };
+    });
+    if (seats.some((seat) => !seat.section || !seat.row || !seat.label)) {
+      setNotice({ text: 'Use section / row / seat on each line.', error: true });
+      return;
+    }
     void save(`/organizer/events/${id}/tiers`, 'POST', {
       name: data.get('name'), capacity: Number(data.get('capacity')), unitPriceMinor: Number(data.get('price')),
+      ...(seats.length ? { seats } : {}),
     }, () => { form.reset(); events.retry(); });
   }
 
@@ -173,7 +183,8 @@ export default function OrganizerConsole({ onClose, account }: { onClose: () => 
             <label>Tier name<input name="name" maxLength={200} required /></label>
             <label>Capacity<input name="capacity" type="number" min={1} max={100000} required /></label>
             <label>Price in US cents<input name="price" type="number" min={0} max={100000000} required /></label>
-            <button className="btn btn-secondary btn-sm" disabled={busy}>Add general admission tier</button>
+            <label>Assigned seats<textarea name="seats" placeholder="Main / A / 1. Leave blank for general admission." /></label>
+            <button className="btn btn-secondary btn-sm" disabled={busy}>Add ticket tier</button>
           </form>}
           {(event.status === 'DRAFT' || event.status === 'PUBLISHED') && (
             <form className="platform-form" onSubmit={(formEvent) => {

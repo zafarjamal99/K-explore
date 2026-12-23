@@ -16,6 +16,7 @@ import { useApiData } from '../hooks/useApiData';
 import { toDomainEvent } from '../services/catalogue';
 import MultiDomainEventCard from './MultiDomainEventCard';
 import EventDetailModal from './EventDetailModal';
+import ReservationDialog from './ReservationDialog';
 
 interface MultiDomainDirectoryProps {
   categories: string[];
@@ -26,6 +27,8 @@ interface MultiDomainDirectoryProps {
   showToast: (msg: string, type?: 'success' | 'error' | 'info') => void;
   favorites?: string[];
   onToggleBookmark?: (event: DomainEvent) => void;
+  signedIn: boolean;
+  onSignIn: () => void;
 }
 
 export default function MultiDomainDirectory({
@@ -37,12 +40,15 @@ export default function MultiDomainDirectory({
   showToast,
   favorites = [],
   onToggleBookmark,
+  signedIn,
+  onSignIn,
 }: MultiDomainDirectoryProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [sortBy, setSortBy] = useState<CatalogSort>('popular');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [pagination, setPagination] = useState({ key: '', page: 1 });
   const [inspectingSlug, setInspectingSlug] = useState<string | null>(null);
+  const [reserveEvent, setReserveEvent] = useState<CatalogEvent | null>(null);
   const [videoModal, setVideoModal] = useState<{ url: string; title: string } | null>(null);
 
   useEffect(() => {
@@ -271,9 +277,16 @@ export default function MultiDomainDirectory({
           event={toDomainEvent(detail.data)}
           currency={currency}
           onClose={closeDetails}
+          onReserve={detail.data.isBookable ? () => {
+            const event = detail.data;
+            closeDetails();
+            if (signedIn) setReserveEvent(event);
+            else onSignIn();
+          } : undefined}
           showToast={showToast}
         />
       )}
+      {reserveEvent && <ReservationDialog event={reserveEvent} onClose={() => setReserveEvent(null)} onOrder={catalog.retry} />}
 
       {/* Highlight Reel Video Lightbox Modal */}
       {videoModal && (

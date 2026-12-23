@@ -396,6 +396,7 @@ model OrderItem {
   tier           TicketTier @relation(fields: [eventId, tierId], references: [eventId, id])
   quantity       Int
   unitPriceMinor Int
+  seatLabels     String[]   @default([])
   tickets        Ticket[]
 
   @@index([orderId])

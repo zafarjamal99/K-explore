@@ -21,7 +21,7 @@ import Toast from './components/Toast';
 import ScrollProgressBar from './components/ScrollProgressBar';
 
 import { ARTIST_PROFILE } from './data/artistData';
-import { TourDate, EventDomain, CurrencyCode, OrderBooking } from './types';
+import { TourDate, EventDomain, CurrencyCode } from './types';
 import type { CatalogFilters, CatalogPage } from '../shared/catalogue';
 import { useApiData } from './hooks/useApiData';
 import { toDomainEvent } from './services/catalogue';
@@ -31,7 +31,6 @@ import { useDebounce } from './hooks/useDebounce';
 import { useFavorites } from './hooks/useFavorites';
 import {
   getCustomTourDates,
-  getStoredBookings,
   getStoredCurrency,
   saveStoredCurrency,
 } from './utils/storageUtils';
@@ -48,7 +47,6 @@ export default function App() {
   const debouncedSearchQuery = useDebounce(searchQuery, 250);
   const [isMyBookingsOpen, setIsMyBookingsOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<'bookings' | 'saved'>('bookings');
-  const [bookings] = useState<OrderBooking[]>(() => getStoredBookings());
 
   // Dialog & Modal states
   const [isAdminOpen, setIsAdminOpen] = useState(false);
@@ -201,7 +199,6 @@ export default function App() {
             setDrawerTab('bookings');
             setIsMyBookingsOpen(true);
           }}
-          bookingsCount={bookings.length}
           savedCount={favoritesCount}
           onOpenSaved={() => {
             setDrawerTab('saved');
@@ -219,6 +216,8 @@ export default function App() {
           searchQuery={debouncedSearchQuery}
           showToast={showToast}
           favorites={favorites}
+          signedIn={Boolean(account)}
+          onSignIn={() => setIsAccountOpen(true)}
           onToggleBookmark={(ev) => {
             const isNowSaved = toggleFavorite(ev.id);
             showToast(
@@ -282,7 +281,11 @@ export default function App() {
       {isMyBookingsOpen && <UserAccountDrawer
         isOpen={isMyBookingsOpen}
         onClose={() => setIsMyBookingsOpen(false)}
-        bookings={bookings}
+        signedIn={Boolean(account)}
+        onSignIn={() => {
+          setIsMyBookingsOpen(false);
+          setIsAccountOpen(true);
+        }}
         currency={currency}
         onExploreEvents={() => scrollToSection('multi-domain-directory')}
         savedEvents={saved.data?.items.map(toDomainEvent) ?? []}

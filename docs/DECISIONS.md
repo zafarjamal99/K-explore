@@ -9,3 +9,4 @@
 - Treat demo imports as insert-only. Preserve editorial fixtures in the source tree and clear unverified links from the database projections.
 - Use opaque database-backed sessions, with Secure HttpOnly cookies in production. Use a same-origin proxy or same-site API host. A custom mutation header and an exact origin allowlist protect browser writes. Use Node scrypt with bounded concurrency for password storage.
 - Read catalogue pages and availability from one repeatable-read database snapshot. Public details exclude unpublished, cancelled and archived events. The organizer API scopes reads and writes to assigned organizations. Keep timer-based checkout inaccessible from the connected directory during the transaction and payment work.
+- Serialize hold creation, release and expiry by locking the event row in PostgreSQL. Use an additional unique event/seat claim and a user-scoped idempotency key. Freeze tier unit price and selected seat labels on the order item.
