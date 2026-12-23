@@ -1,0 +1,21 @@
+# Project state
+
+Baseline audit against GitHub main at `dea1207`.
+
+The browser enters through `src/main.jsx` and `src/App.tsx`. The Express process enters through `server/src/index.ts` and mounts the API in `server/src/app.ts`. The Prisma schema is in `server/prisma/schema.prisma`. At baseline it is unused at runtime and has no migrations. Vercel serves the frontend SPA and rewrites all paths to its index. On December 23, 2026 UTC, a GET to the deployed /api/health returned HTTP 200 with text/html.
+
+| Feature | Active frontend and current source | Baseline API and schema |
+| --- | --- | --- |
+| Artist, tours and RSVPs | App, ArtistBio, TourCalendar, TicketRsvpModal. Fixture profile, local tour edits and client-generated pass codes | Artist and tour reads and tour write use memory. Artist, Tour and TourDate models exist |
+| Concerts, sports, theater, conferences | MultiDomainDirectory, EventDetailModal, static fixtures and local editor | No event API or corresponding database models |
+| Assigned seating and checkout | SeatAndTierSelectorModal, MultiStepCheckoutModal. Fixed reserved set, payment timer and icon QR | No inventory, orders, payments or ticket APIs |
+| Account and favorites | UserAccountDrawer and useFavorites. Browser storage | No customer, session or favorites API |
+| Promoter inquiries and contacts | BookingForm, ContactForm, AdminDashboard. Local writes after delays | Public forms and unprotected inquiry read/write use in-memory arrays. Prisma models exist |
+| Media, streaming and blog | Discography, MediaGallery, LiveVideoPlayer, BlogSection. Fixture metadata, placeholder embeds and previews, fabricated statistics and chat | Media and live API return constants. Album, Track, MediaItem and BlogPost models exist |
+| Admin | Publicly reachable browser-local dashboard | Tour creation and inquiry management lack authentication. Dormant AdminUser schema only |
+
+Legacy campus signup modules remain in the tree. The current App does not import ActivityOverview, AboutSection, CategoryFilter, FeaturedEvent, EventDetailsModal, MyRegistrationsModal, RegistrationForm, SearchBar or StatsBanner. Some legacy helpers are used by baseline tests. Preserve these files and fixtures during the foundation work.
+
+## Local baseline
+
+Use `npm ci`, `npm run build` and `npm test` at the root. The baseline server has no lockfile, so use `npm install --no-package-lock` and `npm run build` from server. The baseline API reads PORT (default 5000), NODE_ENV and CLIENT_ORIGIN (wildcard fallback). The Prisma schema declares DATABASE_URL. No database credentials are shipped.

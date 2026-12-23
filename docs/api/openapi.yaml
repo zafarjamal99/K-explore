@@ -1,0 +1,91 @@
+openapi: 3.1.0
+info:
+  title: K-Explore API
+  version: 0.1.0
+  description: Baseline route inventory at dea1207. Storage is volatile and privileged routes are unauthenticated at this revision.
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      responses:
+        '200':
+          description: Express process is accepting requests
+  /api/artists/{slug}:
+    get:
+      operationId: getArtistProfile
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Artist profile
+        '404':
+          description: Unknown artist
+  /api/tours:
+    get:
+      operationId: getTourDates
+      parameters:
+        - in: query
+          name: region
+          schema: { type: string }
+      responses:
+        '200':
+          description: Tour dates
+    post:
+      operationId: createTourDate
+      responses:
+        '201':
+          description: Created tour date
+        '400':
+          description: Invalid request
+  /api/media:
+    get:
+      operationId: getMedia
+      responses:
+        '200':
+          description: Media gallery
+  /api/live:
+    get:
+      operationId: getLiveStatus
+      responses:
+        '200':
+          description: Live stream status fixture
+  /api/forms/booking:
+    post:
+      operationId: submitBookingInquiry
+      responses:
+        '201':
+          description: Created inquiry
+        '400':
+          description: Invalid request
+  /api/forms/contact:
+    post:
+      operationId: submitContact
+      responses:
+        '201':
+          description: Created submission
+        '400':
+          description: Invalid request
+  /api/admin/inquiries:
+    get:
+      operationId: listInquiries
+      responses:
+        '200':
+          description: Booking inquiries
+  /api/admin/inquiries/{id}:
+    patch:
+      operationId: updateInquiry
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Updated inquiry
+        '400':
+          description: Invalid status
+        '404':
+          description: Unknown inquiry
