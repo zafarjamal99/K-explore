@@ -4,8 +4,8 @@
 | --- | --- | --- |
 | 0. Baseline and continuity | P0, first | Complete in c1c95dc |
 | 1. PostgreSQL foundation | P0, M0 | Implemented and verified locally |
-| 2. Authentication and authorization | P0, M1 | Next |
-| 3. Discovery and organizer CMS | P0, M1–2 | Pending |
+| 2. Authentication and authorization | P0, M1 | Core backend implemented and tested. Email features await provider integration |
+| 3. Discovery and organizer CMS | P0, M1–2 | Next |
 | 4. Transactional booking | P0, M1–3 | Pending |
 | 5. Verified payments and refunds | P0, M4 and Razorpay test credentials for live sandbox verification | Pending |
 | 6. Tickets and check-in | P0, M2 and M4–5 | Pending |

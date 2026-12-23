@@ -1,8 +1,14 @@
 # Project state
 
+## Account security checkpoint
+
+The API supports customer registration, login, logout, account reads and name changes. Sessions are persisted as token digests and checked for expiration and revocation on every authenticated call. Production issues Secure HttpOnly cookies. API writes verify the browser origin and require a custom CSRF header. CORS uses an exact origin allowlist. Inquiry management and tour creation require ADMIN or SUPER_ADMIN and record admin changes in the audit log.
+
+The browser still uses its legacy account and admin interfaces. Email verification and recovery require provider integration. Organizer and check-in resource authorization will use organizer membership and event staff assignments as their routes are implemented.
+
 ## PostgreSQL foundation checkpoint
 
-The Express API uses Prisma for public artist, tour, media, streaming schedule and form routes. /health checks process liveness and /ready queries the migrated event table. Restricted routes are disabled until authorization lands. The frontend remains on baseline data flows.
+The Express API uses Prisma for public artist, tour, media, streaming schedule and form routes. /health checks process liveness and /ready queries the migrated event table. The frontend remains on baseline data flows.
 
 The first migration creates the platform schema, including inventory, order, payment, ticket, check-in and audit models. These models are storage foundations. The application workflows and concurrency guarantees will be verified in their respective milestones.
 

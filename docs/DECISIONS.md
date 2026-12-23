@@ -7,3 +7,4 @@
 - Use exact decimals for inquiry budgets and integer minor units for transactional prices. Keep an event-scoped seat claim unique in PostgreSQL. Booking services still need to enforce capacity and manage hold expiry in transactions.
 - Disable privileged routes until authorization is available. Return receipt identifiers for public form submissions and keep contact details in the database.
 - Treat demo imports as insert-only. Preserve editorial fixtures in the source tree and clear unverified links from the database projections.
+- Use opaque database-backed sessions, with Secure HttpOnly cookies in production. Use a same-origin proxy or same-site API host. A custom mutation header and an exact origin allowlist protect browser writes. Use Node scrypt with bounded concurrency for password storage.

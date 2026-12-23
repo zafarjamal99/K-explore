@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { db } from '../db';
+import { HttpError } from '../middleware/http';
 
 const budget = z.union([
   z.number().finite().transform(String),
@@ -42,4 +43,36 @@ export const submitContactForm = async (req: Request, res: Response) => {
   const data = contactSubmission.parse(req.body);
   const submission = await db.contactSubmission.create({ data, select: { id: true, createdAt: true } });
   return res.status(201).json({ success: true, submission });
+};
+
+export const listInquiries = async (req: Request, res: Response) => {
+  const { page, limit } = z.object({
+    page: z.coerce.number().int().min(1).max(1000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+  }).strict().parse(req.query);
+  const data = await db.bookingInquiry.findMany({
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    skip: (page - 1) * limit,
+    take: limit,
+  });
+  return res.json({ success: true, count: data.length, page, limit, data });
+};
+
+export const updateInquiry = async (req: Request, res: Response) => {
+  const id = z.string().uuid().parse(req.params.id);
+  const { status } = z.object({ status: z.enum(['PENDING', 'REVIEWING', 'ACCEPTED', 'DECLINED']) }).strict().parse(req.body);
+  const actorId = req.actor!.id;
+  try {
+    const data = await db.$transaction(async (tx) => {
+      const inquiry = await tx.bookingInquiry.update({ where: { id }, data: { status } });
+      await tx.auditLog.create({ data: { actorId, action: 'inquiry.status_updated', entityType: 'BookingInquiry', entityId: id } });
+      return inquiry;
+    });
+    return res.json({ success: true, data });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+      throw new HttpError(404, 'Inquiry not found');
+    }
+    throw error;
+  }
 };

@@ -15,7 +15,15 @@ Copy .env.example to .env and supply an actual PostgreSQL connection string befo
 - `GET /health` verifies that the process is running.
 - `GET /ready` queries the migrated event table and returns 503 if the database or schema is unavailable.
 - Public artist, tour, media, live schedule and form routes use PostgreSQL. A successful form response confirms the submission was recorded.
-- Tour creation and inquiry administration return 503 pending authentication and authorization.
+- Tour creation and inquiry administration require a signed-in ADMIN or SUPER_ADMIN account.
+
+## Accounts
+
+The API supports customer registration, login, logout and name updates. Login rotates an existing session cookie. Sessions expire after seven days, and logout revokes the stored session. Use a same-origin HTTPS API proxy or same-site HTTPS hosts in production. Send credentials on browser API requests and include `X-CSRF-Protection: 1` on writes. Configure the exact allowed frontend origin or a comma-separated list using CLIENT_ORIGIN.
+
+To bootstrap a new administrator, run `npm run admin:create` after building and supply ADMIN_BOOTSTRAP_NAME, ADMIN_BOOTSTRAP_EMAIL and ADMIN_BOOTSTRAP_PASSWORD through the operator's local secret environment. The command inserts a new account and an audit entry. It rejects duplicate emails instead of promoting an existing account. Remove the bootstrap variables after use.
+
+Email verification and password recovery require a transactional email integration. The browser account UI will be connected in a later milestone.
 
 ## Demo fixtures and database test
 

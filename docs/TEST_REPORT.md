@@ -19,3 +19,8 @@ Baseline: dea1207. Host runtime: Node 26.15.0 and npm 11.21.3.
 - PostgreSQL 16 accepted `npm run prisma:deploy` on a new database. `prisma migrate status` confirmed the schema was current.
 - `npm run seed:demo` passed twice. The API and database test passed with ten events across the four domains, persistent contact and inquiry rows after closing and reopening the HTTP server, exact monetary storage, and disabled inquiry administration.
 - No deployment or hosted database was changed.
+
+## Milestone 2
+
+- Server `npm run build` and `npm run test:db` passed. The PostgreSQL suite verified registration, credential checks, hashed password and session storage, rotation, logout, expiry, safe profile fields, unauthorized and customer denial, cross-origin write rejection, administrator mutations and audit logging.
+- Verification and recovery still require a transactional email integration. Browser login wiring is pending.

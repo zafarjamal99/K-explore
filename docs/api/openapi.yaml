@@ -1,9 +1,91 @@
 openapi: 3.1.0
 info:
   title: K-Explore API
-  version: 0.2.0
-  description: PostgreSQL-backed discovery and forms. Privileged operations are disabled pending authorization.
+  version: 0.3.0
+  description: PostgreSQL-backed artist discovery, forms and account sessions. State-changing API requests require X-CSRF-Protection with value 1. Browsers must use a configured frontend origin.
 paths:
+  /api/auth/register:
+    post:
+      operationId: registerAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, name, password]
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                name: { type: string, minLength: 2, maxLength: 120 }
+                password: { type: string, minLength: 15, maxLength: 128 }
+      responses:
+        '201':
+          description: Customer registered and session cookie issued
+        '400':
+          description: Invalid registration
+        '409':
+          description: Registration unavailable for these details
+  /api/auth/login:
+    post:
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '200':
+          description: Account and rotated session cookie
+        '400':
+          description: Invalid request
+        '401':
+          description: Incorrect credentials
+        '429':
+          description: Too many attempts
+  /api/auth/logout:
+    post:
+      operationId: logout
+      responses:
+        '204':
+          description: Session revoked and cookie cleared
+  /api/auth/me:
+    get:
+      operationId: getAccount
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Current account
+        '401':
+          description: Sign-in required
+    patch:
+      operationId: updateAccount
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 2, maxLength: 120 }
+      responses:
+        '200':
+          description: Updated account
+        '400':
+          description: Invalid profile fields
+        '401':
+          description: Sign-in required
   /health:
     get:
       operationId: getHealth
@@ -43,9 +125,25 @@ paths:
           description: Tour dates
     post:
       operationId: createTourDate
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TourDateInput'
       responses:
-        '503':
-          description: Tour creation is disabled pending authorization
+        '201':
+          description: Created and audited tour date
+        '400':
+          description: Invalid request
+        '401':
+          description: Sign-in required
+        '403':
+          description: Administrator role required
+        '404':
+          description: Tour does not exist
   /api/media:
     get:
       operationId: getMedia
@@ -89,22 +187,79 @@ paths:
   /api/admin/inquiries:
     get:
       operationId: listInquiries
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, maximum: 1000, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
       responses:
-        '503':
-          description: Inquiry management is disabled pending authorization
+        '200':
+          description: Paginated booking inquiries
+        '401':
+          description: Sign-in required
+        '403':
+          description: Administrator role required
   /api/admin/inquiries/{id}:
     patch:
       operationId: updateInquiry
+      security:
+        - sessionCookie: []
       parameters:
         - in: path
           name: id
           required: true
-          schema: { type: string }
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              additionalProperties: false
+              properties:
+                status: { enum: [PENDING, REVIEWING, ACCEPTED, DECLINED] }
       responses:
-        '503':
-          description: Inquiry management is disabled pending authorization
+        '200':
+          description: Updated and audited inquiry
+        '400':
+          description: Invalid ID or status
+        '401':
+          description: Sign-in required
+        '403':
+          description: Administrator role required
+        '404':
+          description: Inquiry does not exist
 components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-kx_session
+      description: Secure production cookie. HTTP development uses kx_session.
   schemas:
+    TourDateInput:
+      type: object
+      additionalProperties: false
+      required: [tourId, venue, city, country, region, eventDate, timeZone]
+      properties:
+        tourId: { type: string, maxLength: 200 }
+        venue: { type: string, maxLength: 200 }
+        city: { type: string, maxLength: 200 }
+        state: { type: string, maxLength: 200 }
+        country: { type: string, maxLength: 200 }
+        region: { enum: [North America, Europe, Asia Pacific, Latin America] }
+        eventDate: { type: string, format: date-time }
+        timeZone: { type: string, maxLength: 100 }
+        doorTime: { type: string, maxLength: 30 }
+        showTime: { type: string, maxLength: 30 }
+        ticketStatus: { enum: [ON_SALE, SOLD_OUT, CANCELLED, POSTPONED, FREE_RSVP], default: ON_SALE }
+        ticketUrl: { type: string, format: uri }
+        vipTicketUrl: { type: string, format: uri }
     BookingInquiryInput:
       type: object
       additionalProperties: false

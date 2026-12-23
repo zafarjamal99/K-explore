@@ -5,17 +5,47 @@ import { rateLimit } from 'express-rate-limit';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { db } from './db';
+import { HttpError } from './middleware/http';
 import apiRouter from './routes/api.routes';
 
 const app: Application = express();
 
-// Security Middlewares
+const proxyHops = Number(process.env.TRUST_PROXY_HOPS ?? '0');
+if (!Number.isInteger(proxyHops) || proxyHops < 0) {
+  throw new Error('TRUST_PROXY_HOPS must be a non-negative integer');
+}
+app.set('trust proxy', proxyHops || false);
+app.disable('x-powered-by');
+
+const localOrigins = process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173,http://127.0.0.1:5173';
+const clientOrigins = new Set((process.env.CLIENT_ORIGIN ?? localOrigins).split(',').map((value) => value.trim()).filter(Boolean));
+for (const origin of clientOrigins) {
+  const url = new URL(origin);
+  if (origin !== url.origin || !['https:', 'http:'].includes(url.protocol) ||
+      (process.env.NODE_ENV === 'production' && url.protocol !== 'https:')) {
+    throw new Error('CLIENT_ORIGIN must contain exact frontend origins using HTTPS in production');
+  }
+}
+
 app.use(helmet());
 app.use(cors({
-  origin: process.env.CLIENT_ORIGIN || '*',
+  origin: (origin, done) => done(null, Boolean(origin && clientOrigins.has(origin))),
+  credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
+  allowedHeaders: ['Content-Type', 'X-CSRF-Protection'],
 }));
+
+app.use('/api', (req, _res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const origin = req.get('origin');
+  if (req.get('x-csrf-protection') !== '1' || (origin && !clientOrigins.has(origin))) {
+    return next(new HttpError(403, 'Request origin could not be verified'));
+  }
+  if (req.get('content-type') && !req.is('application/json')) {
+    return next(new HttpError(415, 'Expected application/json'));
+  }
+  return next();
+});
 
 // Rate limiting (100 requests per 15 minutes)
 const limiter = rateLimit({
@@ -28,8 +58,7 @@ const limiter = rateLimit({
 app.use('/api', limiter);
 
 // Body parsing
-app.use(express.json({ limit: '2mb' }));
-app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use(express.json({ limit: '64kb' }));
 
 // Health Check
 app.get('/health', (_req: Request, res: Response) => {
@@ -56,6 +85,9 @@ app.use((_req: Request, res: Response) => {
 
 // Centralized Global Error Handler
 app.use((err: Error & { type?: string }, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof HttpError) {
+    return res.status(err.status).json({ success: false, error: err.message });
+  }
   if (err instanceof z.ZodError) {
     return res.status(400).json({
       success: false,
