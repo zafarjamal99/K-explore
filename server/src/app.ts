@@ -2,6 +2,9 @@ import express, { Application, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
+import { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import { db } from './db';
 import apiRouter from './routes/api.routes';
 
 const app: Application = express();
@@ -33,6 +36,16 @@ app.get('/health', (_req: Request, res: Response) => {
   res.status(200).json({ status: 'healthy', timestamp: new Date().toISOString() });
 });
 
+app.get('/ready', async (_req: Request, res: Response) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    await db.$queryRaw`SELECT 1 FROM "Event" LIMIT 1`;
+    res.json({ status: 'ready' });
+  } catch {
+    res.status(503).json({ status: 'unavailable' });
+  }
+});
+
 // Mount API routes
 app.use('/api', apiRouter);
 
@@ -42,12 +55,26 @@ app.use((_req: Request, res: Response) => {
 });
 
 // Centralized Global Error Handler
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error('Unhandled Server Error:', err);
-  res.status(500).json({
-    error: 'Internal Server Error',
-    message: process.env.NODE_ENV === 'development' ? err.message : undefined,
-  });
+app.use((err: Error & { type?: string }, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof z.ZodError) {
+    return res.status(400).json({
+      success: false,
+      error: 'Validation failed',
+      issues: err.issues.map(({ path, message }) => ({ field: path.join('.'), message })),
+    });
+  }
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, error: 'Malformed request body' });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ success: false, error: 'Request body too large' });
+  }
+  if (err instanceof Prisma.PrismaClientInitializationError ||
+      (err instanceof Prisma.PrismaClientKnownRequestError && ['P1001', 'P1002', 'P1017', 'P2024'].includes(err.code))) {
+    return res.status(503).json({ success: false, error: 'Database unavailable' });
+  }
+  console.error({ message: 'Unhandled request error', errorType: err.name });
+  return res.status(500).json({ success: false, error: 'Internal Server Error' });
 });
 
 export default app;

@@ -1,5 +1,15 @@
 # Project state
 
+## PostgreSQL foundation checkpoint
+
+The Express API uses Prisma for public artist, tour, media, streaming schedule and form routes. /health checks process liveness and /ready queries the migrated event table. Restricted routes are disabled until authorization lands. The frontend remains on baseline data flows.
+
+The first migration creates the platform schema, including inventory, order, payment, ticket, check-in and audit models. These models are storage foundations. The application workflows and concurrency guarantees will be verified in their respective milestones.
+
+The demo seed imports the current editorial artist and four-domain fixtures when APP_ENV=demo and the dedicated database name ends with _demo. It preserves source fixtures and leaves existing database rows intact on repeat runs. Run commands from server/README.md.
+
+## Baseline audit
+
 Baseline audit against GitHub main at `dea1207`.
 
 The browser enters through `src/main.jsx` and `src/App.tsx`. The Express process enters through `server/src/index.ts` and mounts the API in `server/src/app.ts`. The Prisma schema is in `server/prisma/schema.prisma`. At baseline it is unused at runtime and has no migrations. Vercel serves the frontend SPA and rewrites all paths to its index. On December 23, 2026 UTC, a GET to the deployed /api/health returned HTTP 200 with text/html.

@@ -2,9 +2,9 @@
 
 | Milestone | Priority and dependency | Status |
 | --- | --- | --- |
-| 0. Baseline and continuity | P0, first | Audited on dea1207 |
-| 1. PostgreSQL foundation | P0, M0 | Next |
-| 2. Authentication and authorization | P0, M1 | Pending |
+| 0. Baseline and continuity | P0, first | Complete in c1c95dc |
+| 1. PostgreSQL foundation | P0, M0 | Implemented and verified locally |
+| 2. Authentication and authorization | P0, M1 | Next |
 | 3. Discovery and organizer CMS | P0, M1–2 | Pending |
 | 4. Transactional booking | P0, M1–3 | Pending |
 | 5. Verified payments and refunds | P0, M4 and Razorpay test credentials for live sandbox verification | Pending |

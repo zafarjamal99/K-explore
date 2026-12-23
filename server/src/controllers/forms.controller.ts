@@ -1,120 +1,45 @@
 import { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { db } from '../db';
 
-// Zod Schema for Booking Inquiries
-const BookingInquirySchema = z.object({
-  artistName: z.string().min(1, 'Artist name is required'),
-  promoterName: z.string().min(2, 'Full name must be at least 2 characters'),
-  promoterEmail: z.string().email('Invalid email address'),
-  promoterPhone: z.string().min(7, 'Valid contact phone number is required'),
-  organization: z.string().optional(),
-  eventDate: z.string().min(1, 'Target event date is required'),
-  venueName: z.string().min(2, 'Venue name is required'),
-  cityCountry: z.string().min(2, 'City & Country is required'),
-  capacity: z.number().int().min(50, 'Minimum capacity is 50'),
-  offeredBudgetUsd: z.number().min(1000, 'Minimum offered budget is $1,000 USD'),
-  eventDetails: z.string().min(10, 'Please provide event details (min 10 characters)'),
-});
+const budget = z.union([
+  z.number().finite().transform(String),
+  z.string(),
+]).pipe(z.string().regex(/^\d{1,10}(?:\.\d{1,2})?$/))
+  .transform((value) => new Prisma.Decimal(value))
+  .refine((value) => value.gte(1000), 'Minimum offered budget is $1,000 USD');
 
-// Zod Schema for Contact Submissions
-const ContactSubmissionSchema = z.object({
-  fullName: z.string().min(2, 'Full name is required'),
-  email: z.string().email('Invalid email address'),
+const bookingInquiry = z.object({
+  artistName: z.string().trim().min(1).max(200),
+  promoterName: z.string().trim().min(2).max(120),
+  promoterEmail: z.string().trim().email().max(254),
+  promoterPhone: z.string().trim().min(7).max(40),
+  organization: z.string().trim().max(200).optional(),
+  eventDate: z.string().date(),
+  venueName: z.string().trim().min(2).max(200),
+  cityCountry: z.string().trim().min(2).max(200),
+  capacity: z.number().int().min(50).max(1_000_000),
+  offeredBudgetUsd: budget,
+  eventDetails: z.string().trim().min(10).max(8000),
+}).strict();
+
+const contactSubmission = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().max(254),
   category: z.enum(['General', 'Press & Media', 'Licensing', 'VIP Fan Club']),
-  subject: z.string().min(3, 'Subject must be at least 3 characters'),
-  message: z.string().min(10, 'Message must be at least 10 characters'),
-});
-
-// In-Memory store fallback when database is provisioning
-const inMemoryInquiries: any[] = [];
-const inMemoryContacts: any[] = [];
+  subject: z.string().trim().min(3).max(200),
+  message: z.string().trim().min(10).max(8000),
+}).strict();
 
 export const submitBookingInquiry = async (req: Request, res: Response) => {
-  try {
-    const validatedData = BookingInquirySchema.parse(req.body);
-
-    const record = {
-      id: `INQ-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
-      ...validatedData,
-      status: 'PENDING',
-      createdAt: new Date().toISOString(),
-    };
-
-    inMemoryInquiries.unshift(record);
-
-    return res.status(201).json({
-      success: true,
-      message: 'Booking inquiry successfully routed to artist management.',
-      inquiry: record,
-    });
-  } catch (error: any) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({
-        success: false,
-        error: 'Validation failed',
-        issues: error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })),
-      });
-    }
-    return res.status(500).json({ success: false, error: 'Internal server error processing inquiry.' });
-  }
+  const data = bookingInquiry.parse(req.body);
+  const inquiry = await db.bookingInquiry.create({ data, select: { id: true, status: true, createdAt: true } });
+  return res.status(201).json({ success: true, inquiry });
 };
 
 export const submitContactForm = async (req: Request, res: Response) => {
-  try {
-    const validatedData = ContactSubmissionSchema.parse(req.body);
-
-    const record = {
-      id: `MSG-${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
-      ...validatedData,
-      createdAt: new Date().toISOString(),
-    };
-
-    inMemoryContacts.unshift(record);
-
-    return res.status(201).json({
-      success: true,
-      message: 'Your dispatch has been delivered to Nocturne management.',
-      submission: record,
-    });
-  } catch (error: any) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({
-        success: false,
-        error: 'Validation failed',
-        issues: error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })),
-      });
-    }
-    return res.status(500).json({ success: false, error: 'Internal server error processing contact.' });
-  }
-};
-
-export const listInquiries = async (_req: Request, res: Response) => {
-  return res.status(200).json({
-    success: true,
-    count: inMemoryInquiries.length,
-    data: inMemoryInquiries,
-  });
-};
-
-export const updateInquiryStatus = async (req: Request, res: Response) => {
-  const { id } = req.params;
-  const { status } = req.body;
-
-  if (!['PENDING', 'REVIEWING', 'ACCEPTED', 'DECLINED'].includes(status)) {
-    return res.status(400).json({ success: false, error: 'Invalid inquiry status.' });
-  }
-
-  const inq = inMemoryInquiries.find((i) => i.id === id);
-  if (!inq) {
-    return res.status(404).json({ success: false, error: 'Inquiry not found.' });
-  }
-
-  inq.status = status;
-  inq.updatedAt = new Date().toISOString();
-
-  return res.status(200).json({
-    success: true,
-    message: `Inquiry status updated to ${status}.`,
-    data: inq,
-  });
+  const data = contactSubmission.parse(req.body);
+  const submission = await db.contactSubmission.create({ data, select: { id: true, createdAt: true } });
+  return res.status(201).json({ success: true, submission });
 };

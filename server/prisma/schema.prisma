@@ -7,16 +7,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model AdminUser {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  password  String   // Hashed with argon2 / bcrypt
-  name      String
-  role      String   @default("MANAGER") // SUPERADMIN, MANAGER, PRESS_OFFICER
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
 model Artist {
   id               String      @id @default(uuid())
   slug             String      @unique
@@ -34,24 +24,26 @@ model Artist {
   tours            Tour[]
   media            MediaItem[]
   posts            BlogPost[]
+  events           Event[]
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 }
 
 model Album {
-  id           String   @id @default(uuid())
-  artistId     String
-  artist       Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
-  title        String
-  type         String   // "LP" | "EP" | "Live"
-  releaseYear  Int
-  releaseDate  String
-  coverImage   String
-  recordLabel  String?
-  spotifyUrl   String?
+  id            String   @id @default(uuid())
+  artistId      String
+  artist        Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  title         String
+  type          String // "LP" | "EP" | "Live"
+  releaseYear   Int
+  releaseDate   String
+  coverImage    String
+  recordLabel   String?
+  spotifyUrl    String?
   appleMusicUrl String?
-  tracks       Track[]
-  createdAt    DateTime @default(now())
+  bandcampUrl   String?
+  tracks        Track[]
+  createdAt     DateTime @default(now())
 }
 
 model Track {
@@ -83,8 +75,9 @@ model TourDate {
   city         String
   state        String?
   country      String
-  region       String   // "North America" | "Europe" | "Asia Pacific" | "Latin America"
+  region       String // "North America" | "Europe" | "Asia Pacific" | "Latin America"
   eventDate    DateTime
+  timeZone     String
   doorTime     String?
   showTime     String?
   ticketUrl    String?
@@ -93,6 +86,9 @@ model TourDate {
   isUpcoming   Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  event        Event?
+
+  @@index([region, eventDate])
 }
 
 enum MediaType {
@@ -106,7 +102,7 @@ model MediaItem {
   artistId     String
   artist       Artist    @relation(fields: [artistId], references: [id], onDelete: Cascade)
   type         MediaType @default(IMAGE)
-  url          String
+  url          String?
   thumbnailUrl String?
   title        String
   caption      String?
@@ -118,7 +114,7 @@ model MediaItem {
 }
 
 model BookingInquiry {
-  id               String   @id @default(uuid())
+  id               String        @id @default(uuid())
   artistName       String
   promoterName     String
   promoterEmail    String
@@ -128,18 +124,20 @@ model BookingInquiry {
   venueName        String
   cityCountry      String
   capacity         Int
-  offeredBudgetUsd Float
+  offeredBudgetUsd Decimal       @db.Decimal(12, 2)
   eventDetails     String
-  status           String   @default("PENDING") // "PENDING" | "REVIEWING" | "ACCEPTED" | "DECLINED"
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  status           InquiryStatus @default(PENDING)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([createdAt, id])
 }
 
 model ContactSubmission {
   id        String   @id @default(uuid())
   fullName  String
   email     String
-  category  String   // "General" | "Press & Media" | "Licensing" | "VIP Fan Club"
+  category  String // "General" | "Press & Media" | "Licensing" | "VIP Fan Club"
   subject   String
   message   String
   createdAt DateTime @default(now())
@@ -160,4 +158,410 @@ model BlogPost {
   readTime   String
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+}
+
+enum InquiryStatus {
+  PENDING
+  REVIEWING
+  ACCEPTED
+  DECLINED
+}
+
+enum Role {
+  CUSTOMER
+  ORGANIZER
+  CHECK_IN_STAFF
+  ADMIN
+  SUPER_ADMIN
+}
+
+model User {
+  id            String            @id @default(uuid())
+  email         String            @unique
+  name          String
+  passwordHash  String
+  role          Role              @default(CUSTOMER)
+  verifiedAt    DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  sessions      Session[]
+  memberships   OrganizerMember[]
+  eventStaff    EventStaff[]
+  orders        Order[]
+  favorites     Favorite[]
+  checkIns      TicketCheckIn[]
+  messages      ChatMessage[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+}
+
+model Session {
+  tokenHash String    @id
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Organizer {
+  id          String            @id @default(uuid())
+  slug        String            @unique
+  name        String
+  isSynthetic Boolean           @default(false)
+  members     OrganizerMember[]
+  events      Event[]
+}
+
+model OrganizerMember {
+  organizerId String
+  userId      String
+  organizer   Organizer @relation(fields: [organizerId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([organizerId, userId])
+  @@index([userId])
+}
+
+enum EventCategory {
+  CONCERTS
+  SPORTS
+  THEATER
+  CONFERENCES
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  ARCHIVED
+}
+
+model Event {
+  id          String        @id @default(uuid())
+  slug        String        @unique
+  organizerId String
+  organizer   Organizer     @relation(fields: [organizerId], references: [id])
+  artistId    String?
+  artist      Artist?       @relation(fields: [artistId], references: [id], onDelete: SetNull)
+  tourDateId  String?       @unique
+  tourDate    TourDate?     @relation(fields: [tourDateId], references: [id], onDelete: SetNull)
+  venueId     String
+  venue       Venue         @relation(fields: [venueId], references: [id])
+  category    EventCategory
+  status      EventStatus   @default(DRAFT)
+  title       String
+  description String
+  imageUrl    String?
+  editorial   Json?
+  startsAt    DateTime
+  endsAt      DateTime?
+  timeZone    String
+  publishAt   DateTime?
+  isSynthetic Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  tiers       TicketTier[]
+  seats       EventSeat[]
+  staff       EventStaff[]
+  orders      Order[]
+  favorites   Favorite[]
+  streams     LiveStream[]
+
+  @@index([status, startsAt, id])
+  @@index([category, status, startsAt, id])
+  @@index([venueId, startsAt])
+  @@index([organizerId, startsAt])
+}
+
+model EventStaff {
+  eventId String
+  userId  String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, userId])
+  @@index([userId])
+}
+
+model Venue {
+  id      String          @id @default(uuid())
+  slug    String          @unique
+  name    String
+  city    String
+  country String
+  layouts SeatingLayout[]
+  events  Event[]
+
+  @@index([city])
+}
+
+model SeatingLayout {
+  id      String @id @default(uuid())
+  venueId String
+  venue   Venue  @relation(fields: [venueId], references: [id])
+  name    String
+  seats   Seat[]
+
+  @@unique([venueId, name])
+}
+
+model Seat {
+  id       String        @id @default(uuid())
+  layoutId String
+  layout   SeatingLayout @relation(fields: [layoutId], references: [id])
+  section  String
+  row      String
+  label    String
+  events   EventSeat[]
+
+  @@unique([layoutId, section, row, label])
+}
+
+enum InventoryMode {
+  GENERAL_ADMISSION
+  ASSIGNED
+}
+
+model TicketTier {
+  id             String        @id @default(uuid())
+  eventId        String
+  event          Event         @relation(fields: [eventId], references: [id])
+  name           String
+  mode           InventoryMode
+  capacity       Int
+  unitPriceMinor Int
+  currency       String        @db.Char(3)
+  seats          EventSeat[]
+  orderItems     OrderItem[]
+
+  @@unique([eventId, name])
+  @@unique([eventId, id])
+}
+
+model EventSeat {
+  eventId String
+  seatId  String
+  tierId  String
+  event   Event       @relation(fields: [eventId], references: [id])
+  seat    Seat        @relation(fields: [seatId], references: [id])
+  tier    TicketTier  @relation(fields: [eventId, tierId], references: [eventId, id])
+  claims  SeatClaim[]
+
+  @@id([eventId, seatId])
+  @@index([eventId, tierId])
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+  REFUNDED
+}
+
+model Order {
+  id             String      @id @default(uuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id])
+  eventId        String
+  event          Event       @relation(fields: [eventId], references: [id])
+  idempotencyKey String
+  requestHash    String
+  status         OrderStatus @default(PENDING)
+  totalMinor     Int
+  feeMinor       Int         @default(0)
+  currency       String      @db.Char(3)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  items          OrderItem[]
+  payments       Payment[]
+  hold           SeatHold?
+
+  @@unique([userId, idempotencyKey])
+  @@unique([eventId, id])
+  @@index([userId, createdAt])
+  @@index([eventId, status])
+}
+
+model OrderItem {
+  id             String     @id @default(uuid())
+  eventId        String
+  orderId        String
+  order          Order      @relation(fields: [eventId, orderId], references: [eventId, id])
+  tierId         String
+  tier           TicketTier @relation(fields: [eventId, tierId], references: [eventId, id])
+  quantity       Int
+  unitPriceMinor Int
+  tickets        Ticket[]
+
+  @@index([orderId])
+  @@index([eventId, tierId])
+}
+
+model SeatHold {
+  orderId    String      @id
+  eventId    String
+  order      Order       @relation(fields: [eventId, orderId], references: [eventId, id])
+  expiresAt  DateTime
+  releasedAt DateTime?
+  claims     SeatClaim[]
+
+  @@unique([eventId, orderId])
+  @@index([expiresAt])
+}
+
+model SeatClaim {
+  eventId String
+  seatId  String
+  orderId String
+  seat    EventSeat @relation(fields: [eventId, seatId], references: [eventId, seatId])
+  hold    SeatHold  @relation(fields: [eventId, orderId], references: [eventId, orderId])
+
+  @@id([eventId, seatId])
+  @@index([orderId])
+}
+
+enum PaymentStatus {
+  PENDING
+  CAPTURED
+  FAILED
+  REFUNDED
+}
+
+model Payment {
+  id                String        @id @default(uuid())
+  orderId           String
+  order             Order         @relation(fields: [orderId], references: [id])
+  provider          String
+  providerOrderId   String?
+  providerPaymentId String?
+  status            PaymentStatus @default(PENDING)
+  amountMinor       Int
+  currency          String        @db.Char(3)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  refunds           Refund[]
+
+  @@unique([provider, providerOrderId])
+  @@unique([provider, providerPaymentId])
+  @@index([orderId])
+}
+
+model PaymentWebhook {
+  provider   String
+  eventId    String
+  receivedAt DateTime @default(now())
+
+  @@id([provider, eventId])
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+model Refund {
+  id               String       @id @default(uuid())
+  paymentId        String
+  payment          Payment      @relation(fields: [paymentId], references: [id])
+  providerRefundId String?
+  amountMinor      Int
+  status           RefundStatus @default(PENDING)
+  createdAt        DateTime     @default(now())
+
+  @@unique([paymentId, providerRefundId])
+}
+
+model Ticket {
+  id          String         @id @default(uuid())
+  orderItemId String
+  orderItem   OrderItem      @relation(fields: [orderItemId], references: [id])
+  admission   Int
+  tokenHash   String         @unique
+  issuedAt    DateTime       @default(now())
+  revokedAt   DateTime?
+  checkIn     TicketCheckIn?
+
+  @@unique([orderItemId, admission])
+}
+
+model TicketCheckIn {
+  ticketId   String   @id
+  ticket     Ticket   @relation(fields: [ticketId], references: [id])
+  operatorId String
+  operator   User     @relation(fields: [operatorId], references: [id])
+  checkedAt  DateTime @default(now())
+
+  @@index([operatorId])
+}
+
+model Favorite {
+  userId    String
+  eventId   String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, eventId])
+  @@index([eventId])
+}
+
+model LiveStream {
+  id       String        @id @default(uuid())
+  eventId  String?
+  event    Event?        @relation(fields: [eventId], references: [id])
+  title    String
+  embedUrl String
+  startsAt DateTime
+  endsAt   DateTime
+  enabled  Boolean       @default(false)
+  messages ChatMessage[]
+
+  @@index([enabled, startsAt, endsAt])
+}
+
+model ChatMessage {
+  id          String     @id @default(uuid())
+  streamId    String
+  stream      LiveStream @relation(fields: [streamId], references: [id])
+  authorId    String
+  author      User       @relation(fields: [authorId], references: [id])
+  body        String
+  createdAt   DateTime   @default(now())
+  moderatedAt DateTime?
+
+  @@index([streamId, createdAt, id])
+}
+
+model Notification {
+  id                String    @id @default(uuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id])
+  kind              String
+  payload           Json
+  createdAt         DateTime  @default(now())
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  providerMessageId String?   @unique
+
+  @@index([userId, createdAt])
+  @@index([sentAt, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
 }

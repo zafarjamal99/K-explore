@@ -1,35 +1,28 @@
-import { Router } from 'express';
-import {
-  getArtistProfile,
-  getTourDates,
-  createTourDate,
-} from '../controllers/artist.controller';
-import {
-  submitBookingInquiry,
-  submitContactForm,
-  listInquiries,
-  updateInquiryStatus,
-} from '../controllers/forms.controller';
-import {
-  getMediaGallery,
-  getLiveStreamStatus,
-} from '../controllers/media.controller';
+import { NextFunction, Request, RequestHandler, Response, Router } from 'express';
+import { getArtistProfile, getTourDates } from '../controllers/artist.controller';
+import { submitBookingInquiry, submitContactForm } from '../controllers/forms.controller';
+import { getLiveStreamStatus, getMediaGallery } from '../controllers/media.controller';
 
 const router = Router();
 
-// Artist & Tour Routes
-router.get('/artists/:slug', getArtistProfile);
-router.get('/tours', getTourDates);
-router.post('/tours', createTourDate);
+function route(handler: (req: Request, res: Response) => Promise<unknown>): RequestHandler {
+  return (req: Request, res: Response, next: NextFunction) => {
+    handler(req, res).catch(next);
+  };
+}
 
-// Media & Live Streaming
-router.get('/media', getMediaGallery);
-router.get('/live', getLiveStreamStatus);
+const authorizationUnavailable: RequestHandler = (_req, res) => {
+  res.status(503).json({ success: false, error: 'This operation is unavailable' });
+};
 
-// Forms & Inquiries
-router.post('/forms/booking', submitBookingInquiry);
-router.post('/forms/contact', submitContactForm);
-router.get('/admin/inquiries', listInquiries);
-router.patch('/admin/inquiries/:id', updateInquiryStatus);
+router.get('/artists/:slug', route(getArtistProfile));
+router.get('/tours', route(getTourDates));
+router.post('/tours', authorizationUnavailable);
+router.get('/media', route(getMediaGallery));
+router.get('/live', route(getLiveStreamStatus));
+router.post('/forms/booking', route(submitBookingInquiry));
+router.post('/forms/contact', route(submitContactForm));
+router.get('/admin/inquiries', authorizationUnavailable);
+router.patch('/admin/inquiries/:id', authorizationUnavailable);
 
 export default router;

@@ -11,3 +11,11 @@ Baseline: dea1207. Host runtime: Node 26.15.0 and npm 11.21.3.
 - Root `npm run build` passed, including TypeScript checking. The main JavaScript bundle was 443.25 kB (121.64 kB gzip).
 - Root `npm test` passed all 49 tests in 8 files. All existing integration tests exercise the browser and simulated workflows.
 - Server `npm run build` passed.
+
+## Milestone 1
+
+- Root `npm run build` and `npm test` passed. All 49 baseline tests passed.
+- Server `npm run prisma:generate` and `npm run build` passed.
+- PostgreSQL 16 accepted `npm run prisma:deploy` on a new database. `prisma migrate status` confirmed the schema was current.
+- `npm run seed:demo` passed twice. The API and database test passed with ten events across the four domains, persistent contact and inquiry rows after closing and reopening the HTTP server, exact monetary storage, and disabled inquiry administration.
+- No deployment or hosted database was changed.

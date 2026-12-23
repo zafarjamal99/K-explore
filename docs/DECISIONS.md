@@ -4,3 +4,6 @@
 - Preserve stable editor and browser workflows as features move to APIs. Remove simulated success states when replacing their underlying workflows.
 - Use a source-controlled OpenAPI contract. Treat the initial contract as a baseline inventory until live behavior and security requirements are implemented.
 - Require independent demo and live databases and provider configurations. Provisioning and deployment require access to the respective service.
+- Use exact decimals for inquiry budgets and integer minor units for transactional prices. Keep an event-scoped seat claim unique in PostgreSQL. Booking services still need to enforce capacity and manage hold expiry in transactions.
+- Disable privileged routes until authorization is available. Return receipt identifiers for public form submissions and keep contact details in the database.
+- Treat demo imports as insert-only. Preserve editorial fixtures in the source tree and clear unverified links from the database projections.

@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: K-Explore API
-  version: 0.1.0
-  description: Baseline route inventory at dea1207. Storage is volatile and privileged routes are unauthenticated at this revision.
+  version: 0.2.0
+  description: PostgreSQL-backed discovery and forms. Privileged operations are disabled pending authorization.
 paths:
   /health:
     get:
@@ -10,6 +10,14 @@ paths:
       responses:
         '200':
           description: Express process is accepting requests
+  /ready:
+    get:
+      operationId: getReadiness
+      responses:
+        '200':
+          description: PostgreSQL query succeeded
+        '503':
+          description: PostgreSQL could not be reached
   /api/artists/{slug}:
     get:
       operationId: getArtistProfile
@@ -36,10 +44,8 @@ paths:
     post:
       operationId: createTourDate
       responses:
-        '201':
-          description: Created tour date
-        '400':
-          description: Invalid request
+        '503':
+          description: Tour creation is disabled pending authorization
   /api/media:
     get:
       operationId: getMedia
@@ -51,10 +57,16 @@ paths:
       operationId: getLiveStatus
       responses:
         '200':
-          description: Live stream status fixture
+          description: Configured stream status for the current time window
   /api/forms/booking:
     post:
       operationId: submitBookingInquiry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingInquiryInput'
       responses:
         '201':
           description: Created inquiry
@@ -63,6 +75,12 @@ paths:
   /api/forms/contact:
     post:
       operationId: submitContact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactInput'
       responses:
         '201':
           description: Created submission
@@ -72,8 +90,8 @@ paths:
     get:
       operationId: listInquiries
       responses:
-        '200':
-          description: Booking inquiries
+        '503':
+          description: Inquiry management is disabled pending authorization
   /api/admin/inquiries/{id}:
     patch:
       operationId: updateInquiry
@@ -83,9 +101,36 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200':
-          description: Updated inquiry
-        '400':
-          description: Invalid status
-        '404':
-          description: Unknown inquiry
+        '503':
+          description: Inquiry management is disabled pending authorization
+components:
+  schemas:
+    BookingInquiryInput:
+      type: object
+      additionalProperties: false
+      required: [artistName, promoterName, promoterEmail, promoterPhone, eventDate, venueName, cityCountry, capacity, offeredBudgetUsd, eventDetails]
+      properties:
+        artistName: { type: string, minLength: 1, maxLength: 200 }
+        promoterName: { type: string, minLength: 2, maxLength: 120 }
+        promoterEmail: { type: string, format: email, maxLength: 254 }
+        promoterPhone: { type: string, minLength: 7, maxLength: 40 }
+        organization: { type: string, maxLength: 200 }
+        eventDate: { type: string, format: date }
+        venueName: { type: string, minLength: 2, maxLength: 200 }
+        cityCountry: { type: string, minLength: 2, maxLength: 200 }
+        capacity: { type: integer, minimum: 50, maximum: 1000000 }
+        offeredBudgetUsd:
+          oneOf:
+            - { type: string, pattern: '^\d{1,10}(\.\d{1,2})?$' }
+            - { type: number, minimum: 1000, maximum: 9999999999.99, multipleOf: 0.01 }
+        eventDetails: { type: string, minLength: 10, maxLength: 8000 }
+    ContactInput:
+      type: object
+      additionalProperties: false
+      required: [fullName, email, category, subject, message]
+      properties:
+        fullName: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 254 }
+        category: { enum: [General, Press & Media, Licensing, VIP Fan Club] }
+        subject: { type: string, minLength: 3, maxLength: 200 }
+        message: { type: string, minLength: 10, maxLength: 8000 }
